@@ -1,5 +1,6 @@
 // 첫 색이 주간, 두 번째가 야간이다. 색상은 설비의 운전 상태와 독립적이다.
 export const paints = {
+  rim: ['#b4cfda', '#385269'],
   ground: ['#e0e6df', '#18283b'],
   lot: ['#eceee7', '#25354a'],
   road: ['#adbbc3', '#384960'],
@@ -35,3 +36,28 @@ export const paints = {
   energy: ['#e38a1a', '#ffc054'],
 } as const
 export type Paint = keyof typeof paints
+
+// 캠퍼스는 실제 색에 가까운 지붕과 녹지, 네온은 청색 외벽과 차가운 지면을 사용한다.
+const neon: Partial<Record<Paint, readonly [string, string]>> = {
+  ground: ['#aebed4', '#0a1024'], road: ['#667e9b', '#141d39'],
+  stripe: ['#a4c2df', '#526099'], curb: ['#89a7c8', '#243263'],
+  lot: ['#abbcd5', '#172247'], water: ['#447ba7', '#080e24'],
+  wave: ['#82cbea', '#27508b'], lawn: ['#80abae', '#152c4c'],
+  leaf: ['#468987', '#1a4466'], tree: ['#336573', '#112b4f'],
+  lightLeaf: ['#6199a3', '#23547a'], park: ['#609c9f', '#102240'],
+  urban: ['#91a6c5', '#212b4b'], urbanGlass: ['#6f8aa6', '#121a34'],
+  roof: ['#c6d9f3', '#526ba2'], blueRoof: ['#517fb5', '#294e99'],
+  greenRoof: ['#4873a2', '#3a5988'], panel: ['#193765', '#0c1851'],
+  cell: ['#4e9edf', '#3174bb'], trim: ['#718caf', '#293d72'],
+  court: ['#467484', '#1f4064'], track: ['#af7882', '#392f57'],
+  trackLine: ['#e0b19e', '#674b6a'], shadow: ['#1c3150', '#020518'],
+}
+
+export function tone(paint: Paint, theme: 'day' | 'night' | 'twilight', digital: boolean) {
+  const [a, b] = (digital && neon[paint]) || paints[paint]
+  if (theme !== 'twilight') return theme === 'day' ? a : b
+  const rgb = [1,3,5].map(i => Math.round(
+    parseInt(a.slice(i, i + 2), 16) * .5 + parseInt(b.slice(i, i + 2), 16) * .5,
+  ))
+  return 'rgb(' + rgb.join(',') + ')'
+}

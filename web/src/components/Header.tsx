@@ -1,8 +1,9 @@
 import { useRef, type ReactNode } from 'react'
 import mapLicense from 'maplibre-gl/LICENSE.txt?url&no-inline'
+import type { Lighting } from '../map/power'
 import { Icon } from './Icon'
 
-export function Header({ night, toggle, reset, children }: { reset: () => void; children: ReactNode; night: boolean; toggle: () => void }) {
+export function Header({ lighting, onLighting, reset, children }: { reset: () => void; children: ReactNode; lighting: Lighting; onLighting: (mode: Lighting) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <header>
@@ -14,10 +15,13 @@ export function Header({ night, toggle, reset, children }: { reset: () => void; 
       </div>
       <h1>전력 자립 비교</h1>
       {children}
-      <button className="theme" role="switch" aria-checked={night} aria-label="야간 모드" onClick={toggle}>
-        <span><Icon name="sun" size={16} />주간</span>
-        <span><Icon name="moon" size={16} />야간</span>
-      </button>
+      <div className="theme" role="group" aria-label="지도 밝기">
+        {([['auto', '자동', 'clock'], ['day', '주간', 'sun'], ['night', '야간', 'moon']] as const)
+          .map(([mode, label, icon]) => (
+            <button type="button" key={mode} data-light={mode} aria-pressed={lighting === mode}
+              onClick={() => onLighting(mode)}><Icon name={icon} size={15} />{label}</button>
+          ))}
+      </div>
       <button className="about" aria-haspopup="dialog" aria-label="실험 조건과 출처" onClick={() => dialog.current?.showModal()}>
         <Icon name="info" size={22} />
       </button>
@@ -35,7 +39,8 @@ export function Header({ night, toggle, reset, children }: { reset: () => void; 
         <p>재생 1배속은 1초에 모의 1시간입니다. 스페이스로 재생하거나 멈출 수 있습니다. 첫 공급 부족 시간, 정전·복전 구간이나 시설 수요 막대를 누르면 해당 구간으로 이동합니다.</p>
         <p>잔량은 선택한 순간의 값입니다. 미공급량은 다음 한 시간에 충족하지 못한 필수 수요입니다. 처음 부족해진 뒤에도 일조량에 따라 공급이 회복될 수 있습니다.</p>
         <p>시설별 수요는 가상값입니다. 부족 여부는 구역 합계로 판정하며 실제 시설의 단전 시점을 뜻하지 않습니다.</p>
-        <p>시설이나 이름표를 선택하면 해당 시설의 수요와 구역 내 비중을 볼 수 있습니다. 에너지 센터는 두 조건의 공급원과 충전량을 비교합니다. 구역 현황 아래의 전체 결과 버튼에서 기간 합계를 확인하세요. 주간·야간은 화면 색만 바꿉니다. 지도는 직접 구성한 가상 배치이며 실제 위치를 사용하지 않습니다.</p>
+        <p>시설이나 이름표를 선택하면 해당 시설의 수요와 구역 내 비중을 볼 수 있습니다. 에너지 센터는 두 조건의 공급원과 충전량을 비교합니다. 구역 현황 아래의 전체 결과 버튼에서 기간 합계를 확인하세요. 자동 모드에서 지도는 실험 시각을 따릅니다. 06시와 18시는 중간 밝기, 07~17시는 낮, 나머지는 밤입니다. 주간이나 야간을 고르면 지도 밝기만 고정됩니다. 지도는 직접 구성한 가상 배치이며 실제 위치를 사용하지 않습니다.</p>
+        <p><strong>지도에서 보는 전력</strong>　지도 위에서 두 비교 조건 중 하나를 선택하세요. 원형 불빛은 해당 구간에 부하로 전달된 전력의 방향을 표현합니다. 녹색은 정상, 주황은 부분 공급, 빨강은 공급 중단입니다. 세 시설의 표시색은 구역 공급 상태를 공통으로 나타냅니다. 시설별 실제 배분과 전선의 위치, 전류 속도는 추정하지 않습니다.</p>
         <ul>
           <li><a href="https://energy-map.info/en/datasets/0f8f9882-1fb2-47c6-81dc-31fbad914f16">DiXi Group · Energy Map</a>의 무료 우크라이나어 정전 자료를 번역·집계해 반복 정전 일정을 재구성했습니다. 가상 시설의 실제 정전 이력을 뜻하지 않습니다.</li>
           <li><a href="https://doi.org/10.1038/s41597-020-00712-x">Miller 외 · BDG2</a> 병원과 학교 자료를 정규화하고 가상 수요로 환산했습니다. 파생 수요표는 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>입니다.</li>

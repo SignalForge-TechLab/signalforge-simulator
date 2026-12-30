@@ -42,10 +42,6 @@
 .tools button:first-child { border-radius: 11px 11px 0 0; }
 .tools button:last-child { border-radius: 0 0 11px 11px; }
 .tools button + button { border-top: 1px solid var(--rule); }
-[data-theme=night] .pin { background: #18293e; box-shadow: inset 0 0 0 1px #48617d, var(--depth); }
-[data-theme=night] .pin[aria-pressed=true], [data-theme=night] .pin:hover { box-shadow: 0 0 0 2px var(--pin), var(--depth); }
-[data-theme=night] .pin::before { background: #d0e3f1; }
-[data-theme=night] .pin::after { box-shadow: 0 0 12px 3px var(--pin); }
 .site-detail {
   z-index: 2; box-shadow: 0 5px 18px #122a4133;
   right: var(--gutter); bottom: var(--gutter); width: 285px; padding: 14px 18px 16px; border-radius: 16px;
@@ -62,8 +58,6 @@
 .profile button:focus-visible { z-index: 1; }
 .profile span { flex: 1; background: var(--pin); opacity: .34; border-radius: 2px 2px 0 0; }
 .profile button:is(:hover,[aria-pressed=true]) span { opacity: 1; }
-[data-theme=night] .profile span { background: #99d1ff; }
-[data-theme=night] .profile button[aria-pressed=true] span { background: #ffab74; }
 
 /* WebGL이 차단된 환경에서도 시설을 선택하고 같은 계산 결과를 읽을 수 있다. */
 .static { container-type: size; }
@@ -75,7 +69,6 @@
   content: ''; position: absolute; top: 50%; left: 50%; width: 318.84%; aspect-ratio: 2200/1280;
   transform: translate(-50%, -50%); background: url('./district.webp') center / cover;
 }
-[data-theme=night] .static .markers::before { filter: brightness(.48) saturate(.7); }
 .static .military { left: 40%; top: 18%; }
 .static .hospital { left: 78%; top: 28%; }
 .static .high_school { left: 27%; top: 50%; }

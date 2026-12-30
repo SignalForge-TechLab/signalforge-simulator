@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { mapClock, mapSupply } from '../src/map/power.ts'
+import { framing, navigation, boundCenter } from '../src/map/camera.ts'
+import { selectHour } from '../src/simulation/selectors.ts'
+import { tolerance } from '../src/simulation/comparison.ts'
+
+const cases = JSON.parse(readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url))).cases
+
+test('0시부터 종료까지 자동 밝기 경계와 고정 모드가 경과 시간만 따른다', () => {
+  for (let t = 0; t <= 168; t++) {
+    const h = t % 24
+    assert.equal(mapClock(t, 'auto').theme, [6,18].includes(h) ? 'twilight' : h > 6 && h < 18 ? 'day' : 'night')
+    for (const mode of ['day','night']) assert.equal(mapClock(t, mode).theme, mode)
+  }
+  assert.equal(mapClock(24, 'auto').label, '00:00')
+  assert.equal(mapClock(44, 'auto').label, '20:00')
+})
+
+test('동일 시각 A의 공급 중단과 B1의 정상 공급, 부분 공급과 회복을 구분한다', () => {
+  const at = t => selectHour(cases.CONT168_FULL, t)
+  assert.equal(mapSupply(at(24).left.flow).state, 'off')
+  assert.equal(mapSupply(at(24).right.flow).state, 'full')
+  assert.equal(mapSupply(at(48).right.flow).state, 'partial')
+  assert.equal(mapSupply(at(49).right.flow).state, 'off')
+  assert.equal(mapSupply(at(58).right.flow).state, 'full')
+})
+
+test('충전·재고와 현재 부하 공급을 구분하고 계산 오차로 조명이 켜지지 않는다', () => {
+  const row = { grid_kwh: 0, generator_kwh: 0, ess_kwh: 0, pv_direct_kwh: 0,
+    grid_charge_kwh: 800, soc_kwh: 100, fuel_left_l: 30, unserved_kwh: 0 }
+  assert.equal(mapSupply(row).state, 'idle')
+  assert.equal(mapSupply({...row, pv_direct_kwh: 1e-12, unserved_kwh: 10}).state, 'off')
+  assert.equal(mapSupply({...row, grid_kwh: 100, unserved_kwh: 1e-12}).state, 'full')
+})
+
+test('공개 데이터의 모든 조건과 종료 시점에서 구역 공급 상태가 부하 수지와 같다', () => {
+  let count = 0
+  for (const data of Object.values(cases)) for (let t=0; t<=data.hours; t++) {
+    const view = selectHour(data,t)
+    for (const run of [view.A,view.B1,view.B2]) {
+      const missing = run.flow.unserved_kwh
+      const state = missing <= tolerance ? 'full' : view.demand.demand_kw - missing <= tolerance ? 'off' : 'partial'
+      assert.equal(mapSupply(run.flow).state,state)
+      count++
+    }
+  }
+  assert.equal(count, 1599)
+})
+
+test('3×3 이동 범위는 초기 한 칸을 중심으로 하고 전체 축소 시 중앙을 유지한다', () => {
+  for (const [w,h,left] of [[1440,726,384],[390,305,0],[820,500,0]]) {
+    const home = framing(w,h,left)
+    const box = navigation(w,h,home)
+    assert.deepEqual(boundCenter(box,home.zoom,90,-80),[box.cell.x,-box.cell.y])
+    const far = boundCenter(box,box.minZoom,90,-80)
+    assert(far.every(v=>Math.abs(v)<1e-10))
+    const close = boundCenter(box,home.zoom+1,-90,80)
+    assert.equal(close[0],-1.25*box.cell.x)
+    assert.equal(close[1],1.25*box.cell.y)
+  }
+})

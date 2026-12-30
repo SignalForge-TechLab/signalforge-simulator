@@ -2,7 +2,7 @@ import type { Facility, Demand } from '../simulation/comparison'
 
 export type SiteId = Facility | 'energy'
 export type XY = [number, number]
-export type Theme = 'day' | 'night'
+export type Theme = 'day' | 'twilight' | 'night'
 
 // 도면의 원점은 구역 중앙의 교차로다. x는 오른쪽, y는 위쪽이며 단위는 도면 m다.
 // 시설별 수요는 화면에 표시할 때만 반올림한다.

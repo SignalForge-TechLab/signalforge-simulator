@@ -77,7 +77,7 @@ test('주야간 색상 변경과 선택 테두리는 카메라와 데이터 소�
   outline(map, 'hospital')
   const selected = structuredClone(layers.get('outline').filter)
   setPalette(map, 'night')
-  assert.deepEqual(layers.get('buildings').paint['fill-extrusion-color'], ['get', 'night'])
+  assert.notDeepEqual(layers.get('buildings').paint['fill-extrusion-color'], style.layers.find(l => l.id === 'buildings').paint['fill-extrusion-color'])
   assert.deepEqual(layers.get('outline').filter, selected)
   setPalette(map, 'day')
   assert.deepEqual(map.light, style.light)

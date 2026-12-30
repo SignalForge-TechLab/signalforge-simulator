@@ -4,6 +4,7 @@ import { lngLat, sites, type SiteId, type XY } from './sites.ts'
 
 type Shape = {
   kind: 'land' | 'shadow' | 'solid' | 'site'
+  paint: Paint
   day: string
   night: string
   bottom: number
@@ -22,7 +23,7 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     ring.push(ring[0]!)
     shapes.features.push({
       type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
-      properties: { day, night, top, bottom, site, kind: kind ?? (top ? 'solid' : 'land') },
+      properties: { paint, day, night, top, bottom, site, kind: kind ?? (top ? 'solid' : 'land') },
     })
   }
 
@@ -62,23 +63,44 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
       for (let j = 6; j < d - 2; j += 7) rect(x, y-d/2+j, w+.72, 1.2, 'roof', h)
     }
     rect(x, y, w+1, d+1, roof, h+1.2, h)
+    // 옥상 가장자리를 따르는 얇은 띠. 전력이 공급될 때만 건물 윤곽이 빛난다.
+    if (site) {
+      for (const sign of [-1, 1]) {
+        rect(x, y+sign*d/2, w+1, .9, 'rim', h+1.45, h+.65)
+        rect(x+sign*w/2, y, .9, d, 'rim', h+1.45, h+.65)
+      }
+    }
     rect(x+w*.32, y+d*.24, w*.18, d*.25, 'trim', h+2.6, h+1.2)
     return h+1.2
   }
 
   // 강과 산책로, 주변 시가지. 주 시설과 구분되도록 주변 건물은 무채색으로 그린다.
-  rect(0, 240, 3300, 114, 'park')
-  rect(0, 240, 3300, 87, 'water')
+  rect(0, 240, 4400, 114, 'park')
+  rect(0, 240, 4400, 87, 'water')
   for (let i=0; i<100; i++) rect((i*113 % 1280)-640, 201+i*31%78, 6+(i%7)*2, .65, 'wave')
-  for (const y of [-492, -328, -164, 0, 164, 328, 492, 656, 820]) {
-    rect(0, y, 3200, 24, 'curb')
-    rect(0, y, 3200, 17, 'road')
-    rect(0, y, 3200, .8, 'stripe')
+  for (let y=-1968; y<=1968; y+=164) {
+    rect(0, y, 4400, 24, 'curb')
+    rect(0, y, 4400, 17, 'road')
+    rect(0, y, 4400, .8, 'stripe')
   }
-  for (let x=-1000; x<=1000; x+=200) {
-    rect(x, 0, 23, 2800, 'curb')
-    rect(x, 0, 17, 2800, 'road')
-    rect(x, 0, .8, 2800, 'stripe')
+  for (let x=-2000; x<=2000; x+=200) {
+    rect(x, 0, 23, 4400, 'curb')
+    rect(x, 0, 17, 4400, 'road')
+    rect(x, 0, .8, 4400, 'stripe')
+  }
+  // 초기 도면 주위 8칸은 단순한 저층 건물과 녹지로 채운다. 가상 시설은 한 번만 생성한다.
+  for (let col=-10; col<10; col++) {
+    for (let row=-12; row<12; row++) {
+      if ((col>=-4 && col<4 && row>=-3 && row<5) || row===1) continue
+      const x=col*200+100, y=row*164+82
+      const seed=Math.abs(row*27 + col*7)
+      rect(x, y, 174, 138, seed%6 ? 'lot' : 'lawn')
+      if (seed%6) {
+        for (const side of [-1,1]) {
+          rect(x+side*42, y, 57, 77+seed%31, 'urban', 6+seed%16)
+        }
+      }
+    }
   }
   for (let col=-4; col<=3; col++) {
     for (let row=-3; row<=4; row++) {
@@ -131,6 +153,11 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     }
   }
 
+  // 산책로와 수변 녹지. 실제 지형과 무관한 가상 구역이다.
+  for (let i=0; i<40; i++) {
+    const x=-376+i*19
+    if (Math.abs(x - Math.round(x/200)*200)>16) tree(x,188,i)
+  }
   campus('military', 'lawn')
   for (const x of [-150,-100,-50]) {
     rect(x, 115, 46, 40, 'lot')

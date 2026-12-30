@@ -1,14 +1,40 @@
-import type { Map, StyleSpecification } from 'maplibre-gl'
+import type { Map, StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 import { makeDistrict } from './geometry.ts'
-import { paints } from './palette.ts'
+import { paints, tone, type Paint } from './palette.ts'
 import type { SiteId, Theme } from './sites.ts'
+import type { Skin, Supply } from './power.ts'
 
 const light = (theme: Theme): StyleSpecification['light'] => ({
   anchor: 'map', position: [1.4, 224, 45], intensity: theme === 'day' ? .29 : .22,
-  color: theme === 'day' ? '#ffffff' : '#d6e8ff',
+  color: theme === 'day' ? '#ffffff' : theme === 'twilight' ? '#ffdfbd' : '#d6e8ff',
 })
 
-export function mapStyle(theme: Theme): StyleSpecification {
+// 한 번 만든 지오메트리에 재질만 적용한다. 시설의 조명 상태와 주변 건물의 시각을 분리한다.
+function colors(theme: Theme, skin: Skin, supply: Supply) {
+  const digital = skin === 'neon'
+  const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme, digital)]))
+  const {ground, ...surfaces} = palette
+  const land: ExpressionSpecification = [
+    'match', ['get','paint'], 'ground', ground!, ...Object.entries(surfaces).flat(), '#273752',
+  ]
+  const night = theme !== 'day'
+  const glow = supply === 'full' ? night ? '#ffdb88' : digital ? '#95e5ff' : '#7ad9ed'
+    : supply === 'partial' ? '#ffa744' : night ? '#142434' : '#4e687c'
+  const edge = supply === 'full' ? digital ? '#59edff' : night ? '#ffdfaa' : '#f6ffff'
+    : supply === 'partial' ? '#f7a851' : palette.rim!
+  const dim = (supply === 'off' || supply === 'idle') && night
+  const solid: ExpressionSpecification = ['case', ['has','site'],
+    ['match', ['get','paint'], ['panes','glass','warm'], glow, 'rim', edge,
+      'cell', supply === 'full' ? (digital ? '#66d5ff' : '#64add9') : '#364565',
+      ['roof','greenRoof','blueRoof','trim'], dim ? '#344356' : land,
+      'panel', dim ? '#101d31' : land, land],
+    // 주변 건물이 주 시설보다 밝아지지 않도록 조절한다.
+    ['case', ['==', ['get','paint'], 'roof'], palette.urban!, land]]
+  return { ground: ground!, land, solid }
+}
+
+export function mapStyle(theme: Theme, skin: Skin = 'campus', supply: Supply = 'full'): StyleSpecification {
+  const ink = colors(theme, skin, supply)
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
@@ -17,42 +43,31 @@ export function mapStyle(theme: Theme): StyleSpecification {
       district: { type: 'geojson', data: makeDistrict(), maxzoom: 19, tolerance: .08 },
     },
     layers: [
-      { id: 'base', type: 'background', paint: { 'background-color': paints.ground[theme === 'day' ? 0 : 1] } },
-      {
-        id: 'land', type: 'fill', source: 'district', filter: ['==', 'kind', 'land'],
-        paint: { 'fill-color': ['get', theme], 'fill-antialias': false },
-      },
-      {
-        id: 'shadow', type: 'fill', source: 'district', filter: ['==', 'kind', 'shadow'],
-        paint: { 'fill-color': ['get', theme], 'fill-opacity': .21 },
-      },
-      {
-        id: 'sites', type: 'fill', source: 'district', filter: ['==', 'kind', 'site'],
-        paint: { 'fill-color': ['get', theme], 'fill-opacity': .04 },
-      },
-      {
-        id: 'outline', type: 'line', source: 'district', filter: ['==', 'kind', 'none'],
-        paint: { 'line-color': ['get', theme], 'line-width': 3 },
-      },
-      {
-        id: 'buildings', type: 'fill-extrusion', source: 'district', filter: ['==', 'kind', 'solid'],
+      { id: 'base', type: 'background', paint: { 'background-color': ink.ground } },
+      { id: 'land', type: 'fill', source: 'district', filter: ['==', 'kind', 'land'],
+        paint: { 'fill-color': ink.land, 'fill-antialias': false } },
+      { id: 'shadow', type: 'fill', source: 'district', filter: ['==', 'kind', 'shadow'],
+        paint: { 'fill-color': ink.land, 'fill-opacity': .21 } },
+      { id: 'sites', type: 'fill', source: 'district', filter: ['==', 'kind', 'site'],
+        paint: { 'fill-color': ink.land, 'fill-opacity': .04 } },
+      { id: 'outline', type: 'line', source: 'district', filter: ['==', 'kind', 'none'],
+        paint: { 'line-color': ink.land, 'line-width': 3 } },
+      { id: 'buildings', type: 'fill-extrusion', source: 'district', filter: ['==', 'kind', 'solid'],
         paint: {
-          'fill-extrusion-color': ['get', theme],
-          'fill-extrusion-base': ['get', 'bottom'],
-          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-color': ink.solid,
+          'fill-extrusion-base': ['get', 'bottom'], 'fill-extrusion-height': ['get', 'top'],
           'fill-extrusion-vertical-gradient': true,
-        },
-      },
+        } },
     ],
   }
 }
 
-// setStyle이나 새 지도 생성을 피하고 같은 소스의 두 가지 색상만 전환한다.
-export function setPalette(map: Map, theme: Theme) {
-  map.setPaintProperty('base', 'background-color', paints.ground[theme === 'day' ? 0 : 1])
-  for (const id of ['land', 'shadow', 'sites']) map.setPaintProperty(id, 'fill-color', ['get', theme])
-  map.setPaintProperty('outline', 'line-color', ['get', theme])
-  map.setPaintProperty('buildings', 'fill-extrusion-color', ['get', theme])
+export function setPalette(map: Map, theme: Theme, skin: Skin = 'campus', supply: Supply = 'full') {
+  const ink = colors(theme, skin, supply)
+  map.setPaintProperty('base', 'background-color', ink.ground)
+  for (const id of ['land', 'shadow', 'sites']) map.setPaintProperty(id, 'fill-color', ink.land)
+  map.setPaintProperty('outline', 'line-color', ink.land)
+  map.setPaintProperty('buildings', 'fill-extrusion-color', ink.solid)
   map.setLight(light(theme)!)
 }
 

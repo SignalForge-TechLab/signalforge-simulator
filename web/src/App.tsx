@@ -10,6 +10,7 @@ import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
 import { Trends } from './components/Trends'
 import { Header } from './components/Header'
+import { mapClock, type Lighting } from './map/power'
 import type { Theme } from './map/sites'
 import { District } from './map/District'
 
@@ -38,16 +39,8 @@ function Screen({ data, view, theme, current, dispatch }: ScreenProps) {
 
 export default function App() {
   const [current, dispatch] = useReducer(playback, initialPlayer)
-  const [theme, setTheme] = useState<Theme>(() => {
-    try { return localStorage.getItem('signalforge.theme') === 'night' ? 'night' : 'day' }
-    catch { return 'day' }
-  })
-  function toggleTheme() {
-    const next = theme === 'day' ? 'night' : 'day'
-    setTheme(next)
-    try { localStorage.setItem('signalforge.theme', next) }
-    catch { /* 저장을 제한한 브라우저에서도 탭을 닫을 때까지 선택을 유지한다. */ }
-  }
+  const [lighting, setLighting] = useState<Lighting>('auto')
+  const { theme } = mapClock(current.elapsed, lighting)
   const [status, setStatus] = useState<Status>({ phase: 'loading' })
   const [displayKey, setDisplayKey] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -68,14 +61,14 @@ export default function App() {
   const view = data && selectHour(data, current.elapsed, current.pair)
   function reset() {
     dispatch({ type: 'reset' })
-    // 지도와 시설 선택도 초기화하되 사용자가 선택한 주야간 테마는 유지한다.
+    setLighting('auto')
     setDisplayKey(n => n + 1)
   }
   return (
-    <main data-theme={theme} onClickCapture={event => {
+    <main onClickCapture={event => {
       if ((event.target as Element).closest('[aria-haspopup="dialog"]')) dispatch({ type: 'pause' })
     }}>
-      <Header reset={reset} night={theme === 'night'} toggle={toggleTheme}>
+      <Header reset={reset} lighting={lighting} onLighting={setLighting}>
         <ExperimentControls current={current} changeCase={id => dispatch({ type: 'case', id })}
           changePair={pair => dispatch({ type: 'pair', pair })} />
         {data && view && <Trends id={current.id} data={data} view={view}

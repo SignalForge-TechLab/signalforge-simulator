@@ -6,10 +6,14 @@ import type { Scenario } from '../simulation/comparison'
 import type { HourView } from '../simulation/selectors'
 import { EnergyMix } from './EnergyMix'
 import { SiteDetail } from './SiteDetail'
-import { framing } from './camera'
+import { boundCenter, framing, navigation } from './camera'
 import { isSite, lngLat, siteIds, sites, type SiteId, type Theme } from './sites'
 import { mapStyle, outline, setPalette } from './style'
+import { PowerLines } from './PowerLines'
+import { MapControls } from './MapControls'
+import { mapSupply, type Skin } from './power'
 import './district.css'
+import './power.css'
 
 type Props = { data: Scenario; view: HourView; theme: Theme; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
@@ -24,6 +28,10 @@ export function District({ data, view, theme, onSeek }: Props) {
   const pins = useRef<Partial<Record<SiteId, HTMLButtonElement>>>({})
   const [selected, select] = useState<SiteId | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'static'>('loading')
+  const [skin, setSkin] = useState<Skin>('campus')
+  const [side, setSide] = useState<'left' | 'right'>('right')
+  const power = mapSupply(view[side].flow)
+  const previous = useRef<HTMLCanvasElement>(null)
   const [flat, setFlat] = useState(false)
 
   // React의 수요 갱신과 별도로 지도 이동 중 레이블 위치만 화면 좌표로 맞춘다.
@@ -47,20 +55,20 @@ export function District({ data, view, theme, onSeek }: Props) {
       if (disposed) return
       const initial = camera(element, panel)
       homeView.current = initial
-      const [east, north] = lngLat([210, 178])
+      let bounds = navigation(element.clientWidth, element.clientHeight, initial)
       const instance = new MapLibre({
-        container: element, style: mapStyle('day'), center: initial.center,
+        container: element, style: mapStyle(theme, skin, power.state), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
-        minZoom: initial.zoom - .2, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
+        minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
         canvasContextAttributes: { antialias: true },
-        // 드래그를 반복해 가상 구역을 완전히 벗어나지 않도록 중심 이동만 제한한다.
-        transformCameraUpdate: ({ center }) => ({
-          center: new LngLat(Math.min(east, Math.max(-east, center.lng)),
-            Math.min(north, Math.max(-north, center.lat))),
+        dragPan: true, scrollZoom: true, touchZoomRotate: true, touchPitch: false,
+        transformCameraUpdate: ({ center, zoom }) => ({
+          center: new LngLat(...boundCenter(bounds, zoom, center.lng, center.lat)),
         }),
       })
       map = instance
+      instance.touchZoomRotate.disableRotation()
       instance.jumpTo(initial)
       instance.getCanvas().setAttribute('aria-label', '가상 구역 지도. 방향키로 이동하고 더하기와 빼기로 확대하거나 축소합니다.')
       instance.once('load', () => {
@@ -68,7 +76,10 @@ export function District({ data, view, theme, onSeek }: Props) {
         mapRef.current = instance
         setPhase('ready')
       })
-      instance.on('move', () => alignPins(instance, pins.current))
+      instance.on('move', () => {
+        alignPins(instance, pins.current)
+        if (previous.current) previous.current.getAnimations().forEach(a => a.cancel())
+      })
       instance.on('pitchend', () => setFlat(instance.getPitch() < 1))
       instance.on('click', event => {
         if (!mapRef.current) return
@@ -90,8 +101,9 @@ export function District({ data, view, theme, onSeek }: Props) {
         const next = camera(element, panel)
         const zoom = instance.getZoom() + next.zoom - last.zoom
         const home = Math.abs(instance.getBearing() - last.bearing) < .01
+        bounds = navigation(element.clientWidth, element.clientHeight, next)
         instance.resize()
-        instance.setMinZoom(next.zoom - .2)
+        instance.setMinZoom(bounds.minZoom)
         instance.jumpTo({ padding: next.padding, zoom, ...(home ? { bearing: next.bearing } : {}) })
         alignPins(instance, pins.current)
         last = next
@@ -112,12 +124,34 @@ export function District({ data, view, theme, onSeek }: Props) {
     }
   }, [])
 
+  // 새 색상이 준비되기 전 프레임을 0.26초간 겹쳐서 중간색 전환을 부드럽게 한다.
+  // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
+  const painted = useRef({ theme, skin, state: power.state })
   useEffect(() => {
-    if (phase === 'ready' && mapRef.current) {
-      setPalette(mapRef.current, theme)
-      alignPins(mapRef.current, pins.current)
+    const map = mapRef.current
+    if (phase !== 'ready' || !map) return
+    const state = power.state
+    const last = painted.current
+    const cover = previous.current!
+    const apply = () => {
+      painted.current = { theme, skin, state }
+      setPalette(map, theme, skin, state)
     }
-  }, [phase, theme])
+    const fade = () => {
+      const canvas = map.getCanvas()
+      cover.width = canvas.width
+      cover.height = canvas.height
+      cover.getContext('2d')?.drawImage(canvas, 0, 0)
+      apply()
+      cover.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out'})
+    }
+    alignPins(map, pins.current)
+    if (last.theme === theme && last.skin === skin && last.state === state) return
+    cover.getAnimations().forEach(a => a.cancel())
+    if (last.state !== state || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
+    else { map.once('render', fade); map.triggerRepaint() }
+    return () => { map.off('render', fade) }
+  }, [phase, theme, skin, power.state])
   useEffect(() => {
     if (phase === 'ready' && mapRef.current) outline(mapRef.current, selected)
   }, [phase, selected])
@@ -155,9 +189,12 @@ export function District({ data, view, theme, onSeek }: Props) {
   const loads = view.demand.facilities_kw
   return (
     <>
-      <section className={'district ' + phase} aria-label="가상 구역의 시설별 필수 수요">
+      <section className={'district ' + phase} data-lighting={theme} data-skin={skin}
+        data-supply={power.state} data-mode={view[side].mode} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
+        <canvas className="map-fade" ref={previous} aria-hidden="true" />
         <div className="markers">
+          {phase !== 'loading' && <PowerLines map={mapRef.current} state={power.state}/>}
           {phase !== 'loading' && siteIds.map(id => (
             <button key={phase + id} className={'pin ' + id}
               ref={node => {
@@ -165,6 +202,7 @@ export function District({ data, view, theme, onSeek }: Props) {
                 else delete pins.current[id]
               }}
               aria-pressed={selected === id}
+              title={sites[id].name + ' · 구역 ' + power.label}
               onClick={() => select(selected === id ? null : id)}>
               <i><Icon name={id} size={16} /></i>
               <b>{sites[id].name}</b>
@@ -181,9 +219,8 @@ export function District({ data, view, theme, onSeek }: Props) {
           ))}
         </div>}
         {!selected && phase !== 'loading' && <EnergyMix view={view} open={() => select('energy')} />}
-        <div className="caption"><Icon name="pin" size={15} />
-          {phase === 'loading' ? '지도 준비 중' : phase === 'static' ? '가상 구역 · 정적 지도' : '가상 구역 · 시설 선택'}
-        </div>
+        <MapControls view={view} theme={theme} skin={skin} chooseSkin={setSkin} side={side} chooseSide={setSide} />
+        {phase !== 'ready' && <span className="map-notice">{phase === 'loading' ? '지도 준비 중' : '정적 지도'}</span>}
       </section>
       {selected && <SiteDetail onSeek={onSeek} data={data} view={view} id={selected} close={close} />}
     </>
@@ -199,7 +236,9 @@ function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
   const rect = map.getContainer()
   const left = map.getPadding().left ?? 0
   const width = rect.clientWidth
-  const small = width - left < 610
+  rect.dataset.zoom = map.getZoom().toFixed(4)
+  rect.dataset.center = map.getCenter().toArray().map(v => v.toFixed(7)).join(',')
+  const small = width - left < 720
   const drawn: { x: number; y: number }[] = []
   for (const id of siteIds) {
     const pin = pins[id]
@@ -207,8 +246,10 @@ function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
     const { x, y } = map.project(lngLat(sites[id].center))
     pin.hidden = x < left || x > width || y < 0 || y > rect.clientHeight
     if (pin.hidden) continue
-    const compact = drawn.some(p => Math.abs(p.x - x) < (small ? 125 : 180) && Math.abs(p.y - y) < 55)
-    pin.classList.toggle('compact', compact)
+    // 근접한 표식은 수요 숫자를 먼저 줄이고, 이름까지 겹치는 경우에만 아이콘으로 표시한다.
+    const near = (gap: number) => drawn.some(p => Math.abs(p.x - x) < gap && Math.abs(p.y - y) < (small ? 37 : 43))
+    pin.classList.toggle('brief', near(small ? 143 : 178))
+    pin.classList.toggle('compact', near(small ? 96 : 120))
     pin.style.left = x + 'px'
     pin.style.top = y + 'px'
     drawn.push({ x, y })

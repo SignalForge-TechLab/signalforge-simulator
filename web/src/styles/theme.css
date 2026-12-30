@@ -160,52 +160,18 @@ dialog a { color: #055d92; }
   nav button { padding: 0 8px; }
 }
 
-.theme { padding: 3px; gap: 2px; background: #eef3f7; height: 38px; border-radius: 12px; border: 0; }
-.theme span { display: flex; align-items: center; gap: 5px; padding: 0 11px; font-size: 13px; height: 100%; border-radius: 9px; color: var(--muted); }
-.theme[aria-checked=false] span:first-child, .theme[aria-checked=true] span:last-child {
-  background: var(--paper); color: inherit; box-shadow: 0 1px 5px #0a223725;
-}
-.theme[aria-checked=false] span:first-child svg { color: #ed650e; }
-.theme[aria-checked=true] span:last-child svg { color: #ffc377; }
+.theme { padding: 3px; background: #eef3f7; display: flex; border-radius: 12px; }
+.theme button { height: 34px; border: 0; padding: 0 9px; gap: 4px; border-radius: 9px; color: var(--muted); background: transparent; font-size: 13px; white-space: nowrap; }
+.theme button[aria-pressed=true] { background: white; color: #17334b; box-shadow: 0 1px 5px #0a223725; }
+.theme button[aria-pressed=true] svg { color: #dc580f; }
 header .about { margin-left: -8px; }
-
-/* 정보 패널, 시간 막대, 대화상자에도 지도와 동일한 테마를 적용한다. */
-main[data-theme=night] {
-  color-scheme: dark;
-  color: #edf5ff;
-  --paper: #132134;
-  --terrain: #18283b;
-  --hover: #293f56;
-  --rule: #33485d;
-  --muted: #b0c3d5;
-  --red: #ff9787;
-  --teal: #44d4b5;
-  --orange: #ff8349;
-}
-[data-theme=night] :is(header, footer, dialog) { background: #101c2d; }
-[data-theme=night] :is(.theme, .track) { background: #23374c; }
-[data-theme=night] :is(.demand strong, .fuel strong, .elapsed output, .interval b) { color: #f1f7ff; }
-[data-theme=night] .badge { background: #462d32; }
-[data-theme=night] .ok { color: #53dfb6; }
-[data-theme=night] .mode { background: #2d4258; color: #d6e7f6; }
-[data-theme=night] :is(.B1 .mode, .jump) { background: #41312b; border-color: #715247; color: #ffb283; }
-[data-theme=night] .jump:hover { background: #583b31; }
-[data-theme=night] .ticks .active { color: #ffaf7b; }
-[data-theme=night] dialog a { color: #85cdfd; }
-[data-theme=night] :focus-visible { outline-color: #87dbff; }
-@media (max-width: 850px) {
-  header .about { margin-left: 0; }
-  .theme span { padding: 0 8px; }
-}
+@media (max-width: 1240px) { .theme button { padding: 0 7px; } }
+@media (max-width: 990px) { .theme button svg { display: none; } }
+@media (max-width: 850px) { header .about { margin-left: 0; } }
 @media (max-width: 540px) {
-  .theme { margin-left: auto; height: 36px; }
-  .theme span { font-size: 12px; gap: 3px; padding: 0 7px; }
+  .theme button { font-size: 12px; height: 30px; padding: 0 7px; }
 }
-@media (max-width: 360px) {
-  .theme span { padding: 0 5px; }
-  .theme span svg { display: none; }
-}
-
+@media (max-width: 375px) { .theme button { padding: 0 5px; } }
 /* 시나리오와 조건 선택은 지도 위에 떠 있는 레이어와 독립적으로 유지한다. */
 .experiments, .pairs { display: flex; align-items: center; }
 .experiments { margin-left: auto; gap: 12px; }
@@ -245,17 +211,11 @@ table td { font-weight: 650; }
 .energy table :is(td, th) { padding-block: 4px; border: 0; }
 .energy table tbody tr:is(:first-child, :nth-child(8)) { border-top: 1px solid var(--rule); }
 .energy table tbody tr:first-child td { font-weight: 750; }
-[data-theme=night] .B2 .mode { color: #9acaff; background: #1e3b5d; }
-[data-theme=night] .B2 .track div { background: #77b0ff; }
-[data-theme=night] .badge.ok { background: #153f3d; }
-[data-theme=night] .pairs { background: #213249; }
-[data-theme=night] .pairs button[aria-pressed=true] { background: #e6effb; color: #15263b; }
 
 /* 구간 길이를 시간에 비례해 그린다. 선택할 때는 해당 구간의 첫 시각으로 이동한다. */
 .periods { margin: 0 10px -4px; display: flex; }
 .outage { --segment: #d76044; }
 .connected { --segment: var(--teal); }
-[data-theme=night] .outage { --segment: #fc967c; }
 .periods button { min-width: 0; height: 22px; padding: 0; background: none; border: 0; border-radius: 4px; }
 .periods button::before { content: ''; height: 7px; width: 100%; background: var(--segment); }
 .periods button:first-child::before { border-radius: 4px 0 0 4px; }
@@ -269,7 +229,6 @@ table td { font-weight: 650; }
   h1 { display: none; }
   .experiments { gap: 8px; }
   .pairs button { min-width: 70px; padding-inline: 6px; }
-  .theme span { padding: 0 7px; }
 }
 @media (min-width: 851px) and (max-height: 925px) {
   .context { margin-top: 3px; font-size: 12px; }
@@ -377,7 +336,6 @@ table td { font-weight: 650; }
 .speed select { font: inherit; font-size: 14px; font-weight: 700; appearance: none; border: 1px solid var(--rule); border-radius: 9px; color: inherit; background: var(--paper); width: 67px; padding: 0 19px 0 8px; height: 40px; cursor: pointer; }
 .speed svg { position: absolute; right: 7px; pointer-events: none; }
 .shortage { border: none; font-weight: 680; padding: 0; border-radius: 3px; height: auto; color: #17639d; }
-[data-theme=night] .shortage { color: #8ccaff; }
 footer { gap: clamp(14px, 2vw, 36px); }
 nav button { padding-inline: 10px; }
 @media (min-width: 681px) and (max-width: 1000px) {
@@ -413,8 +371,21 @@ dialog .reset-demo { width: auto; height: 34px; padding: 0 11px; gap: 6px; color
   .gain { padding-block: 5px; }
 }
 .next-grid { margin-left: auto; font-size: 12px; color: #15547d; height: 20px; padding: 0; border: none; }
-[data-theme=night] .next-grid { color: #96caff; }
 @media(max-width: 760px) {
   nav button { padding-inline: 1px; }
   nav .jump { min-width: 72px; font-size: 12px; gap: 3px; }
+}
+
+/* 3개 밝기 버튼이 추가되어도 지도와 비교 카드를 같은 폭 안에 유지한다. */
+@media (min-width: 851px) and (max-width: 990px) {
+  main header { gap: 7px; padding-inline: 12px; }
+  .pairs button { min-width: 62px; }
+  .theme button { padding-inline: 6px; }
+}
+@media (min-width: 991px) and (max-width: 1280px) {
+  main header { gap: 12px; }
+  header h1 { display: none; }
+}
+@media (max-width: 540px) {
+  .scene .district { min-height: 266px; }
 }

@@ -25,7 +25,7 @@
 2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
 3. [App.tsx](../web/src/App.tsx)가 [playback](../web/src/simulation/playback.ts)으로 사례 ID, 비교 조합, 경과 시각, 재생과 배속을 관리한다. 첫 진입은 24시간이며 사례 변경 시 기본 조합으로 0시간부터 대기한다. 조건만 바꾸면 같은 시점에서 멈춘다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
 4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 전체 결과는 선택한 시각과 독립적으로 두 조건의 요약을 읽는다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
-5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 화면·도면 색과 조명만 변경한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 두 조건의 공급원별 전력량과 ESS 충전량을 표시한다.
+5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 도면과 조명에만 적용한다. [전력 표시](steps/14-16/README.md)에는 선택한 구역 전체의 한 시간 공급량을 사용한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 두 조건의 공급원별 전력량과 ESS 충전량을 표시한다.
 
 6. [Trends.tsx](../web/src/components/Trends.tsx)는 상세 분석 창에서 선택 지표의 두 조건을 비교한다. 잔량은 초기값을 포함한 시점 자료, 충전량과 미공급량은 한 시간 단위 구간 자료다. 그래프와 시설별 막대에서 선택한 시각도 동일한 재생 상태로 전달한다.
 
