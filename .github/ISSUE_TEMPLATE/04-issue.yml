@@ -1,0 +1,29 @@
+name: "Issue - 질문 또는 논의"
+description: "작업 범위와 결정이 필요한 항목을 정리합니다."
+title: "[Issue] "
+labels: ["issue"]
+body:
+  - type: markdown
+    attributes:
+      value: "기존 이슈와 중복 여부를 확인해 주세요. 공개 글에는 원본 파일, 개인 경로, 계정 정보나 비공개 링크를 넣지 마세요. 팀 담당자는 본인을 Assignees로 지정해 주세요."
+  - type: textarea
+    id: topic
+    attributes:
+      label: "이슈 내용"
+      description: "어떤 질문 또는 결정을 다루나요?"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "참고 자료"
+      description: "공개 가능한 자료와 작업 범위를 적어 주세요."
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "완료 기준"
+      description: "어떻게 결정되면 이슈를 닫을 수 있나요?"
+    validations:
+      required: true

@@ -1,0 +1,20 @@
+# 공개 자료와 출처
+
+현재 포함된 [v1 명세](contracts/simulation.v1.schema.json)는 데이터 형식, 사례별 시간 길이와 조건을 정의합니다. 시간별 결과 파일, 원본 CSV, 노트북, 실제 시설 위치는 포함하지 않습니다. 아래 목록은 v1의 사례 기준과 향후 공개할 결과를 검토하기 위한 출처입니다.
+
+| 항목 | 출처와 사용 범위 |
+|---|---|
+| 정전 일정 | [DiXi Group · Energy Map](https://energy-map.info/en/datasets/0f8f9882-1fb2-47c6-81dc-31fbad914f16) 무료 우크라이나어 자료를 팀이 번역·집계했습니다. 반복 정전 사례의 시간 구성에 사용하며, 연속 정전은 별도 가정입니다. [이용약관 제6조](https://energy-map.info/en/terms-of-service)에 따라 자료 링크와 가공 사실을 유지합니다. |
+| 가상 시설의 수요 | [Miller 외, Building Data Genome Project 2](https://doi.org/10.1038/s41597-020-00712-x)의 병원과 학교 시각별 값을 선별·정규화하고 가상 평균 수요에 맞춥니다. [원자료 이용 조건](https://github.com/buds-lab/building-data-genome-project-2/blob/9b97ccbe90096aff42ed4fd6493bf7ae692d7118/LICENSE)에 따라 해당 파생 수요 자료를 공유할 때 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 명시합니다. |
+| 태양광 | [한국서부발전 태양광 발전 현황](https://www.data.go.kr/data/15025486/fileData.do)의 2023-06-30 파일에서 대표일을 선정하고 가상 설비 용량에 맞게 환산합니다. |
+| 발전기 | [Generac MD400 사양서](https://www.generac.com/globalassets/products/business/stationary-generators/diesel-industrial-generators/spec-sheets/md400-400kw-diesel-generator-mps-specsheet.pdf#page=5)의 부하별 연료 소비량을 참고합니다. 제조사 사양과 가상 운전 가정을 구분합니다. |
+| 지도 | 가상 윤곽과 임의의 시설 ID를 사용할 예정입니다. 외부 지도 자산은 공개 범위와 표시 조건을 확인한 뒤 추가합니다. |
+
+## 결과 파일 또는 지도 자산을 처음 추가할 때
+
+1. 제공처, 버전, 변환 내용, 배포 가능 근거와 적용 범위를 기록합니다. 조건이 다른 자료를 한 라이선스로 묶지 않습니다.
+2. 실제 좌표, 비공개 링크, 로컬 경로와 인증정보가 남지 않았는지 확인합니다. 공개 전 자료는 작업 폴더 밖에서 검토합니다.
+3. `contracts/`의 형식, 시간 경계, 단위, 시설 합계와 공급량을 대조합니다. 출처는 화면과 결과 파일의 동봉 문서에서 모두 찾을 수 있게 합니다.
+4. 같은 PR에서 `.gitignore`, `web/vite.config.ts`와 `web/tests/contract.test.mjs`를 함께 검토합니다. 승인된 파일만 배포하도록 설정하고 빌드 결과의 목록을 확인합니다.
+
+Git에서 무시한 파일도 빌드 도구가 복사할 수 있어 초기 설정에서는 Vite의 정적 폴더 복사를 껐습니다. `VITE_`로 시작하는 변수는 브라우저에서 볼 수 있으므로 인증정보를 넣지 않습니다.

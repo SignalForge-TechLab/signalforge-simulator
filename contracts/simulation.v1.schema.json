@@ -1,0 +1,1032 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SignalForge STEP 14 | base v1.0",
+  "$defs": {
+    "timeline_row": {
+      "type": "object",
+      "properties": {
+        "hour": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clock_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "grid_on": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "demand_kw": {
+          "type": "number",
+          "minimum": 0
+        },
+        "facilities_kw": {
+          "type": "object",
+          "properties": {
+            "military": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hospital": {
+              "type": "number",
+              "minimum": 0
+            },
+            "high_school": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "military",
+            "hospital",
+            "high_school"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "hour",
+        "clock_hour",
+        "grid_on",
+        "demand_kw",
+        "facilities_kw"
+      ],
+      "additionalProperties": false
+    },
+    "flow_row": {
+      "type": "object",
+      "properties": {
+        "hour": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "grid_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pv_direct_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ess_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "generator_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unserved_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pv_charge_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "grid_charge_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pv_unused_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "fuel_used_l": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fuel_left_l": {
+          "type": "number",
+          "minimum": 0
+        },
+        "soc_kwh": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "hour",
+        "grid_kwh",
+        "pv_direct_kwh",
+        "ess_kwh",
+        "generator_kwh",
+        "unserved_kwh",
+        "pv_charge_kwh",
+        "grid_charge_kwh",
+        "pv_unused_kwh",
+        "units",
+        "fuel_used_l",
+        "fuel_left_l",
+        "soc_kwh"
+      ],
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "held_hours": {
+          "type": "number",
+          "minimum": 0
+        },
+        "held_to_end": {
+          "type": "boolean"
+        },
+        "fuel_used_l": {
+          "type": "number",
+          "minimum": 0
+        },
+        "outage_demand_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unserved_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "served_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "grid_charge_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pv_unused_kwh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "post_outage_grid_charge_kwh": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "held_hours",
+        "held_to_end",
+        "fuel_used_l",
+        "outage_demand_kwh",
+        "unserved_kwh",
+        "served_share",
+        "grid_charge_kwh",
+        "pv_unused_kwh",
+        "post_outage_grid_charge_kwh"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "start_clock_hour": {
+          "const": 0
+        },
+        "step_hours": {
+          "const": 1
+        },
+        "demand_case": {
+          "const": "base"
+        },
+        "pv_profile_date": {
+          "const": "2017-08-09"
+        },
+        "pv_capacity_kw": {
+          "const": 1500
+        },
+        "ess_capacity_kwh": {
+          "const": 3000
+        },
+        "ess_power_kw": {
+          "const": 800
+        },
+        "ess_initial_share": {
+          "const": 0.8
+        },
+        "charge_efficiency": {
+          "const": 0.95
+        },
+        "discharge_efficiency": {
+          "const": 0.95
+        }
+      },
+      "required": [
+        "start_clock_hour",
+        "step_hours",
+        "demand_case",
+        "pv_profile_date",
+        "pv_capacity_kw",
+        "ess_capacity_kwh",
+        "ess_power_kw",
+        "ess_initial_share",
+        "charge_efficiency",
+        "discharge_efficiency"
+      ],
+      "additionalProperties": false
+    },
+    "cases": {
+      "type": "object",
+      "properties": {
+        "CONT168_FULL": {
+          "type": "object",
+          "properties": {
+            "scenario_id": {
+              "const": "CONT168"
+            },
+            "source_type": {
+              "const": "assumption"
+            },
+            "hours": {
+              "const": 168
+            },
+            "outage_hours": {
+              "const": 168
+            },
+            "fuel_hours": {
+              "const": 24
+            },
+            "initial_fuel_l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timeline_row"
+              },
+              "minItems": 168,
+              "maxItems": 168
+            },
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": false
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 0
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 168,
+                      "maxItems": 168
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B1": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 168,
+                      "maxItems": 168
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B2": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": true
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 168,
+                      "maxItems": 168
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "A",
+                "B1",
+                "B2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "scenario_id",
+            "source_type",
+            "hours",
+            "outage_hours",
+            "fuel_hours",
+            "initial_fuel_l",
+            "timeline",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "CONT168_FIRST72": {
+          "type": "object",
+          "properties": {
+            "scenario_id": {
+              "const": "CONT168"
+            },
+            "source_type": {
+              "const": "assumption"
+            },
+            "hours": {
+              "const": 72
+            },
+            "outage_hours": {
+              "const": 72
+            },
+            "fuel_hours": {
+              "const": 72
+            },
+            "initial_fuel_l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timeline_row"
+              },
+              "minItems": 72,
+              "maxItems": 72
+            },
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": false
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 0
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 72,
+                      "maxItems": 72
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B1": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 72,
+                      "maxItems": 72
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B2": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": true
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 72,
+                      "maxItems": 72
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "A",
+                "B1",
+                "B2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "scenario_id",
+            "source_type",
+            "hours",
+            "outage_hours",
+            "fuel_hours",
+            "initial_fuel_l",
+            "timeline",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "DEC2024": {
+          "type": "object",
+          "properties": {
+            "scenario_id": {
+              "const": "DEC2024"
+            },
+            "source_type": {
+              "const": "wide_outage_proxy"
+            },
+            "hours": {
+              "const": 96
+            },
+            "outage_hours": {
+              "const": 42
+            },
+            "fuel_hours": {
+              "const": 24
+            },
+            "initial_fuel_l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timeline_row"
+              },
+              "minItems": 96,
+              "maxItems": 96
+            },
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": false
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 0
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B1": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B2": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": true
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "A",
+                "B1",
+                "B2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "scenario_id",
+            "source_type",
+            "hours",
+            "outage_hours",
+            "fuel_hours",
+            "initial_fuel_l",
+            "timeline",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "MAR2026": {
+          "type": "object",
+          "properties": {
+            "scenario_id": {
+              "const": "MAR2026"
+            },
+            "source_type": {
+              "const": "wide_outage_proxy"
+            },
+            "hours": {
+              "const": 96
+            },
+            "outage_hours": {
+              "const": 53
+            },
+            "fuel_hours": {
+              "const": 24
+            },
+            "initial_fuel_l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timeline_row"
+              },
+              "minItems": 96,
+              "maxItems": 96
+            },
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": false
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 0
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B1": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B2": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": true
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "A",
+                "B1",
+                "B2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "scenario_id",
+            "source_type",
+            "hours",
+            "outage_hours",
+            "fuel_hours",
+            "initial_fuel_l",
+            "timeline",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "APR2026": {
+          "type": "object",
+          "properties": {
+            "scenario_id": {
+              "const": "APR2026"
+            },
+            "source_type": {
+              "const": "wide_outage_proxy"
+            },
+            "hours": {
+              "const": 96
+            },
+            "outage_hours": {
+              "const": 46
+            },
+            "fuel_hours": {
+              "const": 24
+            },
+            "initial_fuel_l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timeline_row"
+              },
+              "minItems": 96,
+              "maxItems": 96
+            },
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": false
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 0
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B1": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": false
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "B2": {
+                  "type": "object",
+                  "properties": {
+                    "ess_enabled": {
+                      "const": true
+                    },
+                    "grid_charge_allowed": {
+                      "const": true
+                    },
+                    "initial_soc_kwh": {
+                      "const": 2400
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/flow_row"
+                      },
+                      "minItems": 96,
+                      "maxItems": 96
+                    },
+                    "summary": {
+                      "$ref": "#/$defs/summary"
+                    }
+                  },
+                  "required": [
+                    "ess_enabled",
+                    "grid_charge_allowed",
+                    "initial_soc_kwh",
+                    "series",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "A",
+                "B1",
+                "B2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "scenario_id",
+            "source_type",
+            "hours",
+            "outage_hours",
+            "fuel_hours",
+            "initial_fuel_l",
+            "timeline",
+            "conditions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "CONT168_FULL",
+        "CONT168_FIRST72",
+        "DEC2024",
+        "MAR2026",
+        "APR2026"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "source_commit",
+    "settings",
+    "cases"
+  ],
+  "additionalProperties": false
+}

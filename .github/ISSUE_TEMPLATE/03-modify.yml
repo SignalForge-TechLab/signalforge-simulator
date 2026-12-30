@@ -1,0 +1,29 @@
+name: "Modify - 기존 작업 개선"
+description: "기존 동작이나 표시 기준의 변경을 제안합니다."
+title: "[Modify] "
+labels: ["modify"]
+body:
+  - type: markdown
+    attributes:
+      value: "기존 이슈와 중복 여부를 확인해 주세요. 공개 글에는 원본 파일, 개인 경로, 계정 정보나 비공개 링크를 넣지 마세요. 팀 담당자는 본인을 Assignees로 지정해 주세요."
+  - type: textarea
+    id: current
+    attributes:
+      label: "현재 방식"
+      description: "현재 동작과 변경 이유를 적어 주세요."
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: "변경 내용"
+      description: "영향을 받는 파일과 동작을 적어 주세요."
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: "변경 전후 검증"
+      description: "같은 조건에서 어떤 차이를 확인할까요?"
+    validations:
+      required: true
