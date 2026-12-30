@@ -8,19 +8,24 @@ export const pairs = {
 export type Pair = keyof typeof pairs
 export const modeTitles = { A: '발전기 단독', B1: '태양광 충전', B2: '태양광 + 외부 충전' }
 export type Selection = { id: CaseId; pair: Pair; elapsed: number }
-type Action = { type: 'case'; id: CaseId } | { type: 'pair'; pair: Pair } | { type: 'time'; elapsed: number }
+export type SelectionAction = { type: 'case'; id: CaseId } | { type: 'pair'; pair: Pair } | { type: 'time'; elapsed: number }
 export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 24 }
 
-// 일정과 표시 구간을 한 번에 바꿔 짧은 사례에 이전의 긴 시각이 넘어가는 렌더를 막는다.
-export function selection(state: Selection, action: Action): Selection {
+// 새 실험은 0시의 공통 초기 재고부터 비교한다. 첫 화면에만 24시간 시연값을 적용한다.
+export function selection(state: Selection, action: SelectionAction): Selection {
   switch (action.type) {
     case 'case': {
       const { hours, off } = experiments[action.id]
       const pair = hours === off ? 'A-B1' : 'B1-B2'
-      return { id: action.id, pair, elapsed: Math.min(state.elapsed, hours) }
+      return { id: action.id, pair, elapsed: 0 }
     }
     case 'pair': return { ...state, pair: action.pair }
-    case 'time': return { ...state, elapsed: action.elapsed }
+    case 'time': {
+      if (!Number.isInteger(action.elapsed) || action.elapsed < 0 || action.elapsed > experiments[state.id].hours) {
+        throw new RangeError('경과 시간 범위를 확인하세요.')
+      }
+      return { ...state, elapsed: action.elapsed }
+    }
   }
 }
 
@@ -40,6 +45,8 @@ export function selectHour(data: Scenario, elapsed: number, pair: Pair = 'A-B1')
       fuel: last?.fuel_left_l ?? data.initial_fuel_l,
       soc: last?.soc_kwh ?? run.initial_soc_kwh,
       short: flow.unserved_kwh > tolerance,
+      // 소수 시간 반올림과 무관하게 미공급량이 처음 발생한 행으로 이동한다.
+      firstShortage: run.series.findIndex(row => row.unserved_kwh > tolerance),
       held: run.held_to_end ? null : run.held_hours,
     }
   }

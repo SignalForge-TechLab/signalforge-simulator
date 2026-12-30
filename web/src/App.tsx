@@ -1,11 +1,14 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useState, type Dispatch } from 'react'
 import resultUrl from '../public/data/comparison.v2.json?url&no-inline'
-import type { Comparison } from './simulation/comparison'
+import type { Comparison, Scenario } from './simulation/comparison'
 import { loadComparison } from './simulation/load'
 import { ExperimentControls } from './components/ExperimentControls'
-import { initialSelection, selection, selectHour, type Selection } from './simulation/selectors'
+import { selectHour, type HourView } from './simulation/selectors'
+import { initialPlayer, playback, type Action, type Player } from './simulation/playback'
+import { usePlayback } from './components/usePlayback'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
+import { Trends } from './components/Trends'
 import { Header } from './components/Header'
 import type { Theme } from './map/sites'
 import { District } from './map/District'
@@ -15,26 +18,26 @@ type Status =
   | { phase: 'failed'; reason: string }
   | { phase: 'ready'; data: Comparison }
 
-type ScreenProps = { results: Comparison; theme: Theme; current: Selection; setElapsed: (hour: number) => void }
+type ScreenProps = { data: Scenario; view: HourView; theme: Theme; current: Player; dispatch: Dispatch<Action> }
 
-function Screen({ results, theme, current, setElapsed }: ScreenProps) {
+function Screen({ data, view, theme, current, dispatch }: ScreenProps) {
   // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
-  const { id, elapsed, pair } = current
-  const data = results.cases[id]
-  const view = selectHour(data, elapsed, pair)
+  usePlayback(current, dispatch)
+  const { id } = current
+  function seek(elapsed: number) { dispatch({ type: 'time', elapsed }) }
   return (
     <>
       <div className="scene">
-        <District data={data} view={view} theme={theme} />
-        <ComparisonPanel id={id} data={data} view={view} />
+        <District onSeek={seek} data={data} view={view} theme={theme} />
+        <ComparisonPanel id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>
-      <Timeline elapsed={elapsed} data={data} setElapsed={setElapsed} />
+      <Timeline current={current} data={data} dispatch={dispatch} />
     </>
   )
 }
 
 export default function App() {
-  const [current, dispatch] = useReducer(selection, initialSelection)
+  const [current, dispatch] = useReducer(playback, initialPlayer)
   const [theme, setTheme] = useState<Theme>(() => {
     try { return localStorage.getItem('signalforge.theme') === 'night' ? 'night' : 'day' }
     catch { return 'day' }
@@ -46,6 +49,7 @@ export default function App() {
     catch { /* 저장을 제한한 브라우저에서도 탭을 닫을 때까지 선택을 유지한다. */ }
   }
   const [status, setStatus] = useState<Status>({ phase: 'loading' })
+  const [displayKey, setDisplayKey] = useState(0)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
@@ -60,16 +64,27 @@ export default function App() {
     })
     return () => controller.abort()
   }, [attempt])
+  const data = status.phase === 'ready' ? status.data.cases[current.id] : null
+  const view = data && selectHour(data, current.elapsed, current.pair)
+  function reset() {
+    dispatch({ type: 'reset' })
+    // 지도와 시설 선택도 초기화하되 사용자가 선택한 주야간 테마는 유지한다.
+    setDisplayKey(n => n + 1)
+  }
   return (
-    <main data-theme={theme}>
-      <Header night={theme === 'night'} toggle={toggleTheme}>
+    <main data-theme={theme} onClickCapture={event => {
+      if ((event.target as Element).closest('[aria-haspopup="dialog"]')) dispatch({ type: 'pause' })
+    }}>
+      <Header reset={reset} night={theme === 'night'} toggle={toggleTheme}>
         <ExperimentControls current={current} changeCase={id => dispatch({ type: 'case', id })}
           changePair={pair => dispatch({ type: 'pair', pair })} />
+        {data && view && <Trends id={current.id} data={data} view={view}
+          onSeek={elapsed => dispatch({ type: 'time', elapsed })} />}
       </Header>
-      {status.phase === 'ready' ? <Screen results={status.data} theme={theme}
-        current={current} setElapsed={elapsed => dispatch({ type: 'time', elapsed })} /> :
+      {data && view ? <Screen key={displayKey} view={view} data={data} theme={theme}
+        current={current} dispatch={dispatch} /> :
         <div className="notice">
-          {status.phase === 'loading' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :
+          {status.phase !== 'failed' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :
             <div role="alert">
               <h2>비교 결과를 표시할 수 없습니다.</h2>
               <p>{status.reason}</p>

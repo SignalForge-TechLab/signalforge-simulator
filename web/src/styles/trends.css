@@ -1,0 +1,83 @@
+.trend-open { gap: 6px; justify-content: center; font-size: 14px; white-space: nowrap; }
+.trends { width: min(940px, 94vw); padding: 19px 32px 24px; }
+.trends h2 { font-size: 22px; }
+.trend-desc, .plot-heading span, .trend-values small, .series span, .trends .plot-note { color: var(--muted); }
+.trend-desc { font-size: 14px; margin-block: 0 18px; }
+.metric-buttons { display: flex; gap: 5px; background: var(--hover); padding: 4px; border-radius: 11px; }
+.trends .metric-buttons button {
+  background: transparent; flex: 1; white-space: nowrap; font-size: 14px; height: 36px; color: var(--muted);
+}
+.trends .metric-buttons [aria-pressed=true], .trends .metric-buttons button:hover {
+  color: inherit; background: var(--paper); box-shadow: 0 1px 4px #18394d1e;
+}
+.trend-values { display: grid; grid-template-columns: 1fr 1fr; margin-block: 21px; }
+.series + .series { border-left: 1px solid var(--rule); padding-left: 24px; }
+.trends .A { --series: #465c79; }
+.trends .B1 { --series: #008467; }
+.trends .B2 { --series: #2669d9; }
+[data-theme=night] .trends .A { --series: #bacfe8; }
+[data-theme=night] .trends .B1 { --series: #44d5b4; }
+[data-theme=night] .trends .B2 { --series: #7aaffe; }
+.series span, .plot-heading span, .plot-control { display: flex; align-items: center; gap: 8px; }
+.series span { font-size: 14px; font-weight: 650; }
+.series i { border-top: 3px solid var(--series); width: 25px; }
+.series + .series i { border-top-style: dashed; }
+.series strong { display: block; font-size: 28px; margin-top: 4px; line-height: 1.18; }
+.series small { font-size: 15px; }
+.plot-heading { font-size: 13px; margin-bottom: 18px; }
+.trends { --shade: color-mix(in srgb, var(--orange) 9%, var(--paper)); }
+.plot-heading i { width: 12px; height: 12px; background: var(--shade); border: 1px solid #ff804066; }
+.plot { margin: 0 16px 39px 55px; height: clamp(142px, 29vh, 318px); position: relative; font-size: 12px; color: var(--muted); }
+.plot svg, .chart-body, .plot .band, .plot .cursor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plot svg { overflow: visible; }
+.plot .band { background: var(--shade); }
+.tick-y { position: absolute; width: 100%; border-top: 1px solid color-mix(in srgb, var(--muted) 19%, transparent); }
+.tick-y span { position: absolute; right: calc(100% + 11px); transform: translateY(-50%); }
+.tick-x { position: absolute; top: calc(100% + 9px); transform: translateX(-50%); }
+.plot .cursor { width: 2px; background: var(--orange); transform: translateX(-50%); }
+.point { position: absolute; width: 11px; height: 11px; background: var(--series); border: 2px solid var(--paper); border-radius: 100%; transform: translate(-50%, 50%); }
+.plot input[type=range] { position: absolute; cursor: crosshair; inset: 0 -10px; opacity: 0; width: calc(100% + 20px); height: 100%; }
+.plot:has(:focus-visible) { outline: 2px solid var(--orange); outline-offset: 6px; }
+.plot-control { justify-content: center; font-size: 14px; gap: 12px; }
+.plot-control strong { min-width: 84px; text-align: center; }
+.plot-control button { width: 34px; height: 34px; border: 1px solid var(--rule); }
+.trends .plot-note { font-size: 13px; border-top: 1px solid var(--rule); padding-top: 12px; }
+@media (max-width: 1240px) {
+  .trend-open { padding: 0; width: 36px; height: 36px; border: none; }
+  .trend-open span { display: none; }
+}
+@media (min-width: 851px) and (max-width: 990px) {
+  header { gap: 7px; }
+  .brand { font-size: 19px; gap: 4px; }
+  .theme span svg { display: none; }
+  .scenario select { width: 196px; }
+}
+@media (max-width: 850px) {
+  header .trend-open { margin-left: auto; }
+  header .theme { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .trends { padding: 10px 13px 16px; }
+  .trends h2 { font-size: 17px; }
+  .trend-desc { font-size: 12px; margin-bottom: 12px; }
+  .metric-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .trends .metric-buttons button { width: 100%; font-size: 13px; }
+  .trend-values { margin: 14px 0; }
+  .series + .series { padding-left: 9px; }
+  .series strong { font-size: 18px; }
+  .series small, .series span, .trends .plot-note { font-size: 11px; }
+  .series i { width: 15px; }
+  .series span { gap: 4px; }
+  .plot { margin-left: 37px; font-size: 10px; height: 22vh; }
+  .tick-y span { right: calc(100% + 5px); }
+}
+@media (max-width: 385px) {
+  header { gap: 4px; }
+  header .trend-open { width: 29px; }
+  .theme span { padding: 0 4px; }
+}
+@media (max-width: 345px) {
+  .brand svg { width: 21px; }
+  header .theme span { padding: 0 3px; }
+  .plot .tick-x:nth-of-type(even):not(:last-of-type) { visibility: hidden; }
+}

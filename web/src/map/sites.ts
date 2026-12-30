@@ -31,7 +31,7 @@ export function detail(timeline: Demand[], index: number, id: Facility) {
   const values = timeline.slice(first, first + 24).map(r => r.facilities_kw[id])
   const kw = row.facilities_kw[id]
   return {
-    kw, values, first, peak: Math.max(...values),
+    kw, values, first, dailyKwh: values.reduce((total, value) => total + value, 0), peak: Math.max(...values),
     share: row.demand_kw > 0 ? 100 * kw / row.demand_kw : null,
   }
 }

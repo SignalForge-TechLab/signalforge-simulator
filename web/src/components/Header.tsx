@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import mapLicense from 'maplibre-gl/LICENSE.txt?url&no-inline'
 import { Icon } from './Icon'
 
-export function Header({ night, toggle, children }: { children: ReactNode; night: boolean; toggle: () => void }) {
+export function Header({ night, toggle, reset, children }: { reset: () => void; children: ReactNode; night: boolean; toggle: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <header>
@@ -18,7 +18,7 @@ export function Header({ night, toggle, children }: { children: ReactNode; night
         <span><Icon name="sun" size={16} />주간</span>
         <span><Icon name="moon" size={16} />야간</span>
       </button>
-      <button className="about" aria-label="실험 조건과 출처" onClick={() => dialog.current?.showModal()}>
+      <button className="about" aria-haspopup="dialog" aria-label="실험 조건과 출처" onClick={() => dialog.current?.showModal()}>
         <Icon name="info" size={22} />
       </button>
       <dialog ref={dialog} aria-labelledby="info-title">
@@ -26,8 +26,12 @@ export function Header({ night, toggle, children }: { children: ReactNode; night
           <h2 id="info-title">실험 조건과 출처</h2>
           <button aria-label="닫기" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
         </div>
+        <button className="reset-demo" onClick={() => { dialog.current?.close(); reset() }}>
+          <Icon name="reset" size={17} />첫 화면으로 돌아가기
+        </button>
         <p>연속 정전은 168시간(연료 24시간분)과 72시간(연료 72시간분)으로 나눠 계산했습니다. 반복 정전은 세 달에서 각각 선택한 96시간 중 광역 정전 구간에 외부 전력이 끊긴다고 가정하며 초기 연료는 24시간분입니다.</p>
         <p>A는 400kW 발전기 3대 중 최대 2대를 가동합니다. B1과 B2는 모두 발전기에 태양광 1,500kW와 ESS 3,000kWh(출력 800kW, 초기 80%)를 더합니다. B1은 태양광으로만 충전하고 B2는 외부망이 연결되면 외부 충전도 허용합니다. 연속 정전에서는 두 결과가 같습니다. 충전과 방전 효율은 각각 95%입니다.</p>
+        <p>재생 1배속은 1초에 모의 1시간입니다. 스페이스로 재생하거나 멈출 수 있습니다. 첫 공급 부족 시간, 정전·복전 구간이나 시설 수요 막대를 누르면 해당 구간으로 이동합니다.</p>
         <p>잔량은 선택한 순간의 값입니다. 미공급량은 다음 한 시간에 충족하지 못한 필수 수요입니다. 처음 부족해진 뒤에도 일조량에 따라 공급이 회복될 수 있습니다.</p>
         <p>시설별 수요는 가상값입니다. 부족 여부는 구역 합계로 판정하며 실제 시설의 단전 시점을 뜻하지 않습니다.</p>
         <p>시설이나 이름표를 선택하면 해당 시설의 수요와 구역 내 비중을 볼 수 있습니다. 에너지 센터는 두 조건의 공급원과 충전량을 비교합니다. 구역 현황 아래의 전체 결과 버튼에서 기간 합계를 확인하세요. 주간·야간은 화면 색만 바꿉니다. 지도는 직접 구성한 가상 배치이며 실제 위치를 사용하지 않습니다.</p>
@@ -36,7 +40,7 @@ export function Header({ night, toggle, children }: { children: ReactNode; night
           <li><a href="https://doi.org/10.1038/s41597-020-00712-x">Miller 외 · BDG2</a> 병원과 학교 자료를 정규화하고 가상 수요로 환산했습니다. 파생 수요표는 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>입니다.</li>
           <li><a href="https://www.data.go.kr/data/15025486/fileData.do">한국서부발전 태양광 발전 현황</a>의 2017년 8월 9일 출력을 설비 용량에 맞춰 환산했습니다.</li>
           <li><a href="https://www.generac.com/globalassets/products/business/stationary-generators/diesel-industrial-generators/spec-sheets/md400-400kw-diesel-generator-mps-specsheet.pdf#page=5">Generac MD400</a>의 부하별 연료 소비량을 적용했습니다.</li>
-          <li>지도 렌더링은 MapLibre GL JS를 사용합니다. <a href={mapLicense} target="_blank" rel="noreferrer">저작권 및 라이선스</a></li>
+          <li>지도 렌더링은 MapLibre GL JS를 사용합니다. <a href={mapLicense} download={mapLicense.startsWith('data:') ? 'MapLibre-LICENSE.txt' : undefined} target="_blank" rel="noreferrer">저작권 및 라이선스</a></li>
         </ul>
       </dialog>
     </header>

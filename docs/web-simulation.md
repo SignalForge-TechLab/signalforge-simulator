@@ -11,7 +11,7 @@
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
-[STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. [STEP 14-7](steps/14-7/README.md)에서는 시나리오와 운전 조건을 바꾸고 기간 전체 결과를 조회한다. 자동 재생은 후속 범위다.
+[STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. [STEP 14-7](steps/14-7/README.md)에서는 시나리오와 운전 조건을 바꾸고 기간 전체 결과를 조회한다. [재생](steps/14-8/README.md)과 [구역 공급률](steps/14-9/README.md), [시설별 수요](steps/14-10/README.md), [상세 분석](steps/14-13/README.md)은 하나의 시각을 공유한다.
 
 ## 데이터를 갱신하는 순서
 
@@ -23,9 +23,17 @@
 
 1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v2.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
 2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
-3. [App.tsx](../web/src/App.tsx)가 [selection](../web/src/simulation/selectors.ts)으로 사례 ID, 비교 조합과 경과 시각을 함께 관리한다. 사례를 바꾸면 기본 조합을 적용하고 경과 시간은 새 종료 시각 이내로 제한한다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
+3. [App.tsx](../web/src/App.tsx)가 [playback](../web/src/simulation/playback.ts)으로 사례 ID, 비교 조합, 경과 시각, 재생과 배속을 관리한다. 첫 진입은 24시간이며 사례 변경 시 기본 조합으로 0시간부터 대기한다. 조건만 바꾸면 같은 시점에서 멈춘다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
 4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 전체 결과는 선택한 시각과 독립적으로 두 조건의 요약을 읽는다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
 5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 화면·도면 색과 조명만 변경한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 두 조건의 공급원별 전력량과 ESS 충전량을 표시한다.
+
+6. [Trends.tsx](../web/src/components/Trends.tsx)는 상세 분석 창에서 선택 지표의 두 조건을 비교한다. 잔량은 초기값을 포함한 시점 자료, 충전량과 미공급량은 한 시간 단위 구간 자료다. 그래프와 시설별 막대에서 선택한 시각도 동일한 재생 상태로 전달한다.
+
+## 정적 사이트와 단일 HTML
+
+일반 빌드는 지도 모듈을 필요할 때 불러온다. [오프라인 빌드](../web/scripts/build-offline.mjs)는 스크립트와 CSS, 자료 파일, 대체 지도와 지도 라이선스를 한 파일에 담는다. 두 경로는 동일한 결과 검증 코드를 실행한다. 시연 파일은 공개 저장소의 추적 대상에서 제외한다.
+
+[검증 기준](steps/14-11/README.md)에 따라 웹 단위 검사와 [브라우저 검사](../web/scripts/browser.mjs)를 실행한다. Chrome에서 파일을 네트워크 없이 열고 명시적인 HTTP 요청이나 페이지 예외, WebGL 없이 지도를 대체할 때의 오류를 검사한다.
 
 ## 전체 v1 데이터 기준
 

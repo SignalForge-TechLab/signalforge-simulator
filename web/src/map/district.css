@@ -51,17 +51,19 @@
   right: var(--gutter); bottom: var(--gutter); width: 285px; padding: 14px 18px 16px; border-radius: 16px;
   font-size: 13px; line-height: 1.45;
 }
-.site-detail button { width: 36px; height: 36px; margin-right: -7px; justify-content: center; padding: 0; border: 0; }
+.site-detail .line button { width: 36px; height: 36px; margin-right: -7px; justify-content: center; padding: 0; border: 0; }
 .site-detail p, .site-detail .scale { font-size: 12px; color: var(--muted); }
 .site-detail p:last-child { border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 11px; }
 .site-detail :is(dt, dd) { font-size: 13px; }
 .site-detail .current-value { margin: 12px 0 5px; }
 .current-value strong { font-size: 18px; }
-.profile { display: flex; align-items: flex-end; gap: 3px; height: 41px; margin: 14px 0 5px; }
+.profile { display: flex; align-items: flex-end; height: 41px; margin: 14px 0 5px; }
+.profile button { flex: 1; min-width: 0; background: transparent; height: 100%; border: 0; padding: 0 1px; align-items: flex-end; }
+.profile button:focus-visible { z-index: 1; }
 .profile span { flex: 1; background: var(--pin); opacity: .34; border-radius: 2px 2px 0 0; }
-.profile .now { opacity: 1; }
+.profile button:is(:hover,[aria-pressed=true]) span { opacity: 1; }
 [data-theme=night] .profile span { background: #99d1ff; }
-[data-theme=night] .profile .now { background: #ffab74; }
+[data-theme=night] .profile button[aria-pressed=true] span { background: #ffab74; }
 
 /* WebGL이 차단된 환경에서도 시설을 선택하고 같은 계산 결과를 읽을 수 있다. */
 .static { container-type: size; }
@@ -88,7 +90,7 @@
 }
 @media (max-width: 850px) {
   .district { --edge: 0px; position: relative; inset: auto; flex: 1 0 clamp(305px, 65vw, 425px); }
-  .caption { left: 12px; bottom: 18px; font-size: 11px; padding: 5px 8px; }
+  .caption { font-size: 11px; padding: 4px 8px; }
 }
 @media (max-width: 540px) {
   .pin { font-size: 11px; padding: 4px 7px 4px 4px; border-radius: 8px; gap: 4px; height: 32px; }
@@ -124,4 +126,29 @@
 @media (max-width: 385px) {
   .static .pin i { display: none; }
   .static .military { left: 34%; }
+}
+
+.mix {
+  position: absolute; bottom: var(--gutter); left: var(--edge); box-shadow: var(--depth);
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 18px;
+  padding: 12px 15px; height: auto; border: 0; font-size: 12px; border-radius: 14px;
+}
+.mix-title, .mix-legend, .mix-legend span, .mix-line, .mix-bar { display: flex; align-items: center; }
+.mix-title { gap: 5px; font-weight: 750; }
+.mix-legend { gap: 9px; color: var(--muted); margin-left: auto; font-size: 11px; }
+.mix-legend i { width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+.mix-line { grid-column: 1 / -1; }
+.mix-line b { width: 26px; text-align: left; }
+.mix-line b:last-child { width: 58px; text-align: right; }
+.mix-bar { flex: 1; border-radius: 5px; overflow: hidden; }
+.mix-bar span { height: 8px; }
+.district .caption { left: var(--edge); bottom: auto; top: var(--gutter); }
+@media(max-width: 940px) {
+  .mix { gap: 4px 9px; padding: 10px; }
+  .mix-legend { gap: 5px; }
+}
+@media(max-width: 850px) {
+  .district .caption { left: 7px; top: 5px; }
+  .mix { left: 9px; bottom: 9px; gap: 0; border-radius: 9px; padding: 6px 9px; font-size: 11px; }
+  .mix-legend, .mix-line { display: none; }
 }

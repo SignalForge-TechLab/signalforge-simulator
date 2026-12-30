@@ -4,19 +4,20 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Icon } from '../components/Icon'
 import type { Scenario } from '../simulation/comparison'
 import type { HourView } from '../simulation/selectors'
+import { EnergyMix } from './EnergyMix'
 import { SiteDetail } from './SiteDetail'
 import { framing } from './camera'
 import { isSite, lngLat, siteIds, sites, type SiteId, type Theme } from './sites'
 import { mapStyle, outline, setPalette } from './style'
 import './district.css'
 
-type Props = { data: Scenario; view: HourView; theme: Theme }
+type Props = { data: Scenario; view: HourView; theme: Theme; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ data, view, theme }: Props) {
+export function District({ data, view, theme, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
@@ -179,11 +180,12 @@ export function District({ data, view, theme }: Props) {
             </button>
           ))}
         </div>}
+        {!selected && phase !== 'loading' && <EnergyMix view={view} open={() => select('energy')} />}
         <div className="caption"><Icon name="pin" size={15} />
           {phase === 'loading' ? '지도 준비 중' : phase === 'static' ? '가상 구역 · 정적 지도' : '가상 구역 · 시설 선택'}
         </div>
       </section>
-      {selected && <SiteDetail data={data} view={view} id={selected} close={close} />}
+      {selected && <SiteDetail onSeek={onSeek} data={data} view={view} id={selected} close={close} />}
     </>
   )
 }
