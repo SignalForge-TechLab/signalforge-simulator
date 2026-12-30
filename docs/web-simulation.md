@@ -6,11 +6,18 @@
 |---|---|
 | 별도 Python 환경 | 시간표 구성, 수요와 발전량 산출, 발전기·ESS 운전 계산, 결과 검증 |
 | [데이터 명세](../contracts/simulation.v1.schema.json) | 계산 환경과 웹이 공유하는 형식과 단위, 사례 길이와 필수 값 |
+| [로컬 변환 도구](steps/14-6/README.md) | Python 실행 또는 기존 v1 읽기, 다섯 사례 검증과 웹용 A·B1 결과 저장 |
 | React + TypeScript | 사례, 비교 조건, 시간, 재생, 배속, 선택 시설과 테마를 관리할 화면 |
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
 [STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. 나머지 사례와 자동 재생은 후속 범위다.
+
+## 데이터를 갱신하는 순서
+
+[STEP 14-6](steps/14-6/README.md)의 `sync:simulation`이 연구용 Python을 한 번 실행한다. 전체 v1을 메모리로 받아 Ajv로 명세를 확인하고 각 시간의 수요·전력량·잔량과 요약을 대조한다. 공개 항목은 새 객체에 하나씩 옮긴 후 브라우저와 같은 `validateComparison`으로 검사한다. 모든 검사를 통과한 경우에만 웹 파일을 교체한다.
+
+`verify:simulation`은 같은 과정을 거쳐 현재 웹용 파일과 비교한다. 두 명령은 유지보수할 때만 쓴다. 웹 빌드와 브라우저 실행은 연구 저장소나 Python에 접근하지 않는다.
 
 ## 결과를 읽는 순서
 
@@ -24,7 +31,7 @@
 
 아래 내용은 계산 환경의 명세다. 공개본은 별도의 `comparison-1.0` 형식이며 [검증 코드](../web/src/simulation/comparison.ts)에서 읽는 필드를 제한한다.
 
-`schema_version`은 `1.0`이다. `source_commit`은 계산 기준 버전의 식별자다. `settings`에 공통 조건, `cases`에 사례별 입력과 결과가 있다. 검증한 파일은 계산 환경에서 전달하며 개인 경로나 비공개 주소를 포함하지 않는다.
+`schema_version`은 `1.0`이다. `source_commit`은 계산 기준 버전의 식별자다. `settings`에 공통 조건, `cases`에 사례별 입력과 결과가 있다. 계산 환경에서 메모리 또는 기존 파일로 전달하며 개인 경로나 비공개 주소를 포함하지 않는다.
 
 | 사례 | 관찰 시간 | 입력 기준 |
 |---|---:|---|

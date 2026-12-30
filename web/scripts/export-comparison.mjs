@@ -1,53 +1,48 @@
-// 내부 검증을 마친 v1 결과에서 공개 화면에 쓰는 수치만 선택한다.
-// 입력 파일을 복사하거나 외부 주소로 전송하지 않는다.
-import { readFileSync, writeFileSync } from 'node:fs'
-import { sources, validateComparison } from '../src/simulation/comparison.ts'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { updateComparison } from './comparison-output.mjs'
 
-if (process.argv.length !== 3) throw new Error('검증된 v1 입력 파일의 경로 하나가 필요합니다.')
-const full = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-const base = full.cases?.CONT168_FULL
-if (full.schema_version !== '1.0' || base?.scenario_id !== 'CONT168' ||
-    base.source_type !== 'assumption' || base.fuel_hours !== 24 || base.outage_hours !== 168 ||
-    full.settings.start_clock_hour !== 0 || full.settings.step_hours !== 1 ||
-    full.settings.pv_profile_date !== '2017-08-09' || full.settings.demand_case !== 'base' ||
-    full.settings.pv_capacity_kw !== 1500 || full.settings.ess_power_kw !== 800 ||
-    full.settings.charge_efficiency !== 0.95 || full.settings.discharge_efficiency !== 0.95 ||
-    full.settings.ess_initial_share !== 0.8) {
-  throw new Error('설정과 출처가 일치하는 연속 168시간 기본 실험이 필요합니다.')
+const target = fileURLToPath(new URL('../public/data/comparison.v1.json', import.meta.url))
+const bridge = fileURLToPath(new URL('./build_simulation.py', import.meta.url))
+
+function compute(root) {
+  // 경로를 개별 인자로 넘긴다. 전체 JSON은 메모리로만 받고 진행 메시지는 stderr로 분리한다.
+  const args = ['-B', '-X', 'utf8', bridge, root]
+  const options = { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] }
+  let result = spawnSync(process.env.PYTHON || 'python', args, options)
+  if (!process.env.PYTHON && result.error?.code === 'ENOENT') result = spawnSync('python3', args, options)
+  if (result.error?.code === 'ENOENT') throw new Error('연구용 Python 실행 경로를 PYTHON에 지정하세요.')
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error('Python 계산이 완료되지 않았습니다.')
+  return result.stdout
 }
 
-function project(mode) {
-  const run = base.conditions[mode]
-  if (run.grid_charge_allowed !== false || run.ess_enabled !== (mode === 'B1')) {
-    throw new Error('운전 조건이 다릅니다.')
+function main() {
+  const { values, positionals } = parseArgs({
+    options: { research: { type: 'boolean' }, check: { type: 'boolean' } },
+    allowPositionals: true,
+  })
+  const [input] = positionals
+  if (positionals.length !== 1 || !input) {
+    throw new Error(values.research
+      ? '연구 저장소의 최상위 폴더 경로 하나를 지정하세요.'
+      : '전체 simulation.v1.json 경로 하나를 지정하세요.')
   }
-  return {
-    initial_soc_kwh: run.initial_soc_kwh,
-    held_hours: run.summary.held_hours,
-    held_to_end: run.summary.held_to_end,
-    series: run.series.map(row => {
-      if (row.grid_charge_kwh !== 0 || row.grid_kwh !== 0) throw new Error('연속 차단 조건 오류')
-      const { hour, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
-        generator_kwh, ess_kwh, unserved_kwh } = row
-      return { hour, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
-        generator_kwh, ess_kwh, unserved_kwh }
-    }),
-  }
+  const raw = values.research ? compute(input) : readFileSync(input, 'utf8')
+  const full = JSON.parse(raw)
+  const status = updateComparison(full, target, values.check)
+  const cases = Object.values(full.cases)
+  const hours = cases.reduce((total, item) => total + item.hours, 0)
+  console.log('전체 v1 검증 통과 · %d개 사례 · 수요 %d행 · 운전 %d행', cases.length, hours, hours * 3)
+  console.log('%s · CONT168_FULL · 168시간 · A/B1 · comparison.v1.json', status)
 }
-const output = {
-  schema_version: 'comparison-1.0', case_id: 'CONT168_FULL', hours: base.hours,
-  initial_fuel_l: base.initial_fuel_l, ess_capacity_kwh: full.settings.ess_capacity_kwh,
-  sources,
-  timeline: base.timeline.map(({ hour, clock_hour, grid_on, demand_kw, facilities_kw }) => {
-    if (grid_on !== 0 || clock_hour !== hour % 24) throw new Error('정전 시간표 오류')
-    const { military, hospital, high_school } = facilities_kw
-    return { hour, demand_kw, facilities_kw: { military, hospital, high_school } }
-  }),
-  conditions: { A: project('A'), B1: project('B1') },
+
+try {
+  main()
+} catch (error) {
+  // 구문 오류 메시지에 원문 일부가 붙을 수 있으므로 그대로 출력하지 않는다.
+  console.error('변환 중단 ·', error instanceof SyntaxError ? '전체 JSON 형식을 확인하세요.' : error.message)
+  process.exitCode = 1
 }
-validateComparison(output)
-// 수치를 반올림하지 않고 행 단위로 남겨 PR에서 변경한 부분을 비교할 수 있게 한다.
-const body = JSON.stringify(output, null, 2).replace(/\{\n\s+"hour": [^{}]+?(?:"facilities_kw": \{[^{}]+\}\s*)?\}/g,
-  row => JSON.stringify(JSON.parse(row)))
-writeFileSync(new URL('../public/data/comparison.v1.json', import.meta.url), body + '\n')
-console.log('CONT168_FULL · 168시간 · 2조건 내보내기 완료')

@@ -4,7 +4,7 @@
 
 첫 화면은 24시간 경과 시점입니다. 이때 발전기 단독은 다음 한 시간의 필수 수요를 충족하지 못합니다. 마이크로그리드는 같은 시점에 연료가 2,317.93L 남아 수요를 모두 충족합니다.
 
-[STEP 14-4 지도와 시설 상세](docs/steps/14-4/README.md) · [STEP 14-3 검증 기록](docs/steps/14-3/README.md) · [데이터 출처](DATA_SOURCES.md) · [웹 설계](docs/web-simulation.md) · [단계별 기록](docs/steps/README.md) · [협업 규칙](CONTRIBUTING.md)
+[STEP 14-6 자동 변환과 검증](docs/steps/14-6/README.md) · [STEP 14-4 지도와 시설 상세](docs/steps/14-4/README.md) · [STEP 14-3 검증 기록](docs/steps/14-3/README.md) · [데이터 출처](DATA_SOURCES.md) · [웹 설계](docs/web-simulation.md) · [단계별 기록](docs/steps/README.md) · [협업 규칙](CONTRIBUTING.md)
 
 ## 1. 실행
 
@@ -15,7 +15,7 @@ git clone https://github.com/SignalForge-TechLab/signalforge-simulator.git
 cd signalforge-simulator
 ```
 
-**병합 전인 STEP 14-4를 처음 확인할 때**는 저장소 루트에서 `git switch --track origin/feature/1-outage-comparison`을 실행합니다. 로컬에 브랜치가 이미 있다면 `git switch feature/1-outage-comparison`을 사용합니다. 병합된 버전을 실행할 때는 최신 `main`을 사용합니다.
+**병합 전인 STEP 14-6를 처음 확인할 때**는 저장소 루트에서 `git switch --track origin/feature/1-outage-comparison`을 실행합니다. 로컬에 브랜치가 이미 있다면 `git switch feature/1-outage-comparison`을 사용합니다. 병합된 버전을 실행할 때는 최신 `main`을 사용합니다.
 
 ```bash
 cd web
@@ -70,7 +70,11 @@ contracts/                         계산 환경의 전체 v1 명세
 docs/steps/                        단계별 작업과 검증 기록
 web/
 ├── public/data/comparison.v1.json  공개용 연속 168시간 결과
-├── scripts/export-comparison.mjs   공개할 자료 항목 선별
+├── scripts/
+│   ├── build_simulation.py         연구 환경에서 다섯 사례 계산
+│   ├── validate-simulation.mjs      전체 명세, 시간별 수지와 요약 검증
+│   ├── comparison-output.mjs        공개용 항목 선별과 파일 교체
+│   └── export-comparison.mjs        재계산·기존 파일 입력·일치 검사
 ├── src/
 │   ├── App.tsx                     읽기·실패·재시도 및 선택 시간
 │   ├── simulation/                 형식과 수지 검증, 시각별 조회
@@ -80,7 +84,26 @@ web/
 └── tests/                          명세, 경계, 데이터 오류와 공개 범위
 ```
 
-[전체 v1](contracts/simulation.v1.schema.json)에는 다섯 사례가 정의돼 있습니다. [현재 공개본](web/public/data/comparison.v1.json)은 별도 형식인 `comparison-1.0`으로 연속 168시간 A와 B1만 포함합니다. 원본 행이나 다른 시나리오를 공개 폴더에 넣지 마세요. [자료 갱신 절차](docs/steps/14-3/README.md)를 참고하세요.
+[전체 v1](contracts/simulation.v1.schema.json)에는 다섯 사례가 정의돼 있습니다. [현재 공개본](web/public/data/comparison.v1.json)은 별도 형식인 `comparison-1.0`으로 연속 168시간 A와 B1만 포함합니다. 원본 행이나 다른 시나리오를 공개 폴더에 넣지 마세요. [자료 갱신 절차](docs/steps/14-6/README.md)를 참고하세요.
+
+### Python 결과로 웹 데이터를 갱신하려면
+
+화면만 실행할 때는 이 단계를 건너뜁니다. 연구 코드와 자료가 있는 경우 분석용 Python 환경을 활성화합니다. 아래 명령은 **웹 저장소 최상위 폴더**에서 실행합니다. 앞에서 `cd web`을 했다면 먼저 `cd ..`로 돌아옵니다. 연구 폴더는 본인 컴퓨터의 절대 경로로 지정합니다.
+
+```bash
+RESEARCH="/path/to/research-repository"
+npm --prefix web run verify:simulation -- "$RESEARCH"
+```
+
+`공개본 일치`가 나오면 갱신할 필요가 없습니다. 결과가 달라졌다면 변경한 연구 코드나 입력을 확인한 뒤 아래 명령으로 갱신합니다.
+
+```bash
+npm --prefix web run sync:simulation -- "$RESEARCH"
+git diff -- web/public/data/comparison.v1.json
+npm --prefix web run check
+```
+
+`sync:simulation`이 Python 계산, 전체 5개 사례와 15개 운전 결과 검증, 웹용 A·B1 선별과 파일 저장까지 처리합니다. 계산 또는 검증 오류가 생기면 기존 파일을 유지합니다. 입력 폴더를 감시하거나 자동 배포하지 않습니다. 전체 v1 파일을 별도로 받은 경우에는 [기존 파일로 검증하기](docs/steps/14-6/README.md#기존-파일로-검증하기)를 따르세요.
 
 ## 4. 검증과 문제 해결
 
@@ -88,7 +111,7 @@ web/
 
 | 명령 | 용도 |
 |---|---|
-| `npm test` | 0~168시간, 데이터 수지·오류, 도면·테마·시설별 집계 검사 |
+| `npm test` | 전체 v1 변환·파일 보호, 0~168시간, 데이터 수지·오류, 도면·테마·시설별 집계 검사 |
 | `npm run build` | TypeScript 검사 및 정적 빌드 |
 | `npm run check` | 테스트와 빌드 연속 실행 |
 | `npm run preview` | 빌드 후 기본 [로컬 주소](http://localhost:4173/signalforge-simulator/)에서 확인 |
@@ -103,5 +126,7 @@ web/
 ## 5. 구현 범위
 
 [STEP 14-4](docs/steps/14-4/README.md)는 168시간 A·B1 비교에 한 개의 MapLibre 지도와 시설 상세, 주야간 전환을 연결합니다. 도면은 임의로 만든 가상 배치입니다. 건물 층수나 크기는 전력 계산에 쓰지 않습니다. 반복 정전과 B2, 자동 재생은 [후속 단계](docs/steps/README.md)에 있습니다.
+
+[STEP 14-6](docs/steps/14-6/README.md)에서 데이터 재생성과 검증을 자동화했습니다. 화면에서 사용하는 JSON 형식과 비교 조건은 유지했습니다.
 
 지도만 수정할 때는 [지도 모듈 안내](web/src/map/README.md)의 파일별 역할과 검증 항목을 확인하세요.

@@ -12,6 +12,8 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:comparison": "node --experimental-strip-types scripts/export-comparison.mjs",
+    "sync:simulation": "node --experimental-strip-types scripts/export-comparison.mjs --research",
+    "verify:simulation": "node --experimental-strip-types scripts/export-comparison.mjs --research --check",
     "check": "npm test && npm run build"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.2",
+    "ajv": "^8.21.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.1"
   }

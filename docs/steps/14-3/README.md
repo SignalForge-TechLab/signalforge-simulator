@@ -56,7 +56,7 @@ git diff -- public/data/comparison.v1.json
 npm run preview
 ```
 
-[추출 스크립트](../../../web/scripts/export-comparison.mjs)는 `CONT168_FULL`의 A·B1만 골라 새 객체를 만든다. 웹용 필드와 수지를 검증하고 출처를 함께 쓴다. 전체 계산과 원본 검증은 별도 과정이다. Vite는 공개 폴더의 일괄 복사를 끄고 코드에서 참조하는 파일만 빌드에 포함한다.
+[추출 스크립트](../../../web/scripts/export-comparison.mjs)는 `CONT168_FULL`의 A·B1만 골라 새 객체를 만든다. 웹용 필드와 수지를 검증하고 출처를 함께 쓴다. [STEP 14-6](../14-6/README.md)부터 전체 v1 검증을 자동으로 수행한다. 연구 폴더가 있으면 Python 재계산부터 시작할 수 있다. Vite는 공개 폴더의 일괄 복사를 끄고 코드에서 참조하는 파일만 빌드에 포함한다.
 
 ## 4. 검증 결과와 한계
 
