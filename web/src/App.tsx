@@ -5,7 +5,6 @@ import { loadComparison } from './simulation/load'
 import { ExperimentControls } from './components/ExperimentControls'
 import { selectHour, type HourView } from './simulation/selectors'
 import { initialPlayer, playback, type Action, type Player } from './simulation/playback'
-import { usePlayback } from './components/usePlayback'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
 import { Trends } from './components/Trends'
@@ -22,13 +21,12 @@ type ScreenProps = { data: Scenario; view: HourView; capacity: number; lighting:
 
 function Screen({ data, view, capacity, lighting, current, dispatch }: ScreenProps) {
   // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
-  usePlayback(current, dispatch)
   const { id } = current
   function seek(elapsed: number) { dispatch({ type: 'time', elapsed }) }
   return (
     <>
       <div className="scene">
-        <District frameMs={current.playing ? 1000 / current.speed : 300} onSeek={seek} data={data} view={view} lighting={lighting} />
+        <District running={current.playing} frameMs={current.playing ? 1000 / current.speed : 300} onSeek={seek} data={data} view={view} lighting={lighting} />
         <ComparisonPanel capacity={capacity} id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>
       <Timeline current={current} data={data} dispatch={dispatch} />

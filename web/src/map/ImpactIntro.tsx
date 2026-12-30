@@ -1,25 +1,23 @@
 import type { Map } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { drawImpact, introSeconds, strikeAt } from './impact'
+import { drawImpact } from './impact'
+import { damageStage, introSeconds, waves } from './scenePlan'
 import { showDamage } from './style'
 import './intro.css'
 
-// 자료 로딩 후 한 번, 이후에는 사용자가 명시적으로 요청할 때만 재생한다.
-// 장면 전환은 시각화 전용이다. 운전 조건, 초기 연료, 재생 위치를 쓰지 않는다.
-type Props = { map:Map; home:()=>void; overview:boolean; onOverview:()=>void }
-export function ImpactIntro({ map, home, overview, onOverview }: Props) {
+type Props = { map:Map; home:()=>void; overview:boolean; onOverview:()=>void; running:boolean }
+
+export function ImpactIntro({ map, home, overview, onOverview, running }: Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const [motion,setMotion]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [playing,setPlaying]=useState(motion)
   const [damage,setDamage]=useState(true)
-  const [landed,setLanded]=useState(false)
-  const visible = playing ? landed : damage
-  const last=useRef(true)
-  useEffect(()=>{
-    if (last.current !== visible) showDamage(map,visible)
-    last.current=visible
-  },[map,visible])
+  const [stage,setStage]=useState(0)
+  const visible = playing ? stage : damage ? waves.length : 0
+  const flight=useRef(0)
+  const fire=useRef(0)
+  useEffect(()=>{ showDamage(map,visible) },[map,visible])
 
   useEffect(()=>{
     const query=matchMedia('(prefers-reduced-motion: reduce)')
@@ -33,47 +31,62 @@ export function ImpactIntro({ map, home, overview, onOverview }: Props) {
 
   useEffect(()=>{
     if (!playing) return
-    const start=performance.now()
-    let frame=0
-    let struck=false
-    function stop() { setPlaying(false) }
-    function next(now:number) {
-      const t=(now-start)/1000
-      if(t>=introSeconds || !canvas.current) return stop()
-      if(!struck && t>=strikeAt) { struck=true;setLanded(true) }
-      drawImpact(canvas.current,map,t)
-      frame=requestAnimationFrame(next)
-    }
-    frame=requestAnimationFrame(next)
+    const stop=()=>setPlaying(false)
     const key=(e:KeyboardEvent)=>{ if (['Escape',' ','Enter','ArrowLeft','ArrowRight'].includes(e.key)) stop() }
-    // 지도와 슬라이더를 조작하면 도입부를 바로 끝낸다. 별도의 팝업은 열지 않는다.
     const skip=(e:Event)=>{ if (!(e.target as Element)?.closest?.('.impact-caption')) stop() }
     document.addEventListener('keydown',key)
     document.addEventListener('pointerdown',skip,true)
     document.addEventListener('wheel',skip)
     document.addEventListener('visibilitychange',stop)
     return ()=>{
-      cancelAnimationFrame(frame)
       document.removeEventListener('keydown',key)
       document.removeEventListener('pointerdown',skip,true)
       document.removeEventListener('wheel',skip)
       document.removeEventListener('visibilitychange',stop)
     }
-  },[playing,map])
+  },[playing])
+
+  // 도입부와 모의 시계는 독립이다. 일시정지하면 불씨만 남기고 후속 장면은 멈춘다.
+  useEffect(()=>{
+    if (!motion || !damage) return
+    const start=performance.now()
+    let last=start, frame=0, landed=0
+    function next(now:number) {
+      if(!canvas.current) return
+      const elapsed=(now-start)/1000
+      if(playing && elapsed>=introSeconds) { setPlaying(false); return }
+      frame=requestAnimationFrame(next)
+      const delta=now-last
+      if(!map.isMoving() && delta < (playing || running ? 15 : 48)) return
+      last=now
+      if (playing && damageStage(elapsed)!==landed) {
+        landed=damageStage(elapsed)
+        setStage(landed)
+      }
+      const dt=Math.min(delta,120)/1000
+      fire.current+=dt
+      if (!playing && running) flight.current+=dt
+      drawImpact(canvas.current,map,{
+        intro:playing?elapsed:null, flight:running?flight.current:null, fire:fire.current,
+      })
+    }
+    frame=requestAnimationFrame(next)
+    return ()=>cancelAnimationFrame(frame)
+  },[playing,running,motion,damage,map])
 
   function replay(){
     home()
     setDamage(true)
-    setLanded(false)
+    setStage(0)
+    flight.current=0
     setPlaying(true)
   }
   return <>
-    {playing && <>
-      <canvas aria-hidden="true" ref={canvas} className="impact-canvas"/>
-      <button className="impact-caption" onClick={()=>setPlaying(false)} aria-label="가상 피격 장면 건너뛰기">
-        <i/> 가상 피격 장면 <span>건너뛰기</span><Icon name="last" size={14}/>
-      </button>
-    </>}
+    {motion && damage && <canvas aria-hidden="true" ref={canvas} className="impact-canvas"
+      data-stage={visible} data-scene={playing?'intro':running?'flight':'embers'}/>}
+    {playing && <button className="impact-caption" onClick={()=>setPlaying(false)} aria-label="가상 피격 장면 건너뛰기">
+      <i/> 가상 피격 장면 <span>건너뛰기</span><Icon name="last" size={14}/>
+    </button>}
     {!playing && <div className="impact-actions" role="group" aria-label="장면 설정">
       <button onClick={onOverview} aria-pressed={overview} aria-label="3D 전경" title={overview?'비교 화면으로 돌아가기':'3D 전경'}>
         <Icon name={overview?'close':'frame'} size={16}/><span>{overview?'비교 화면':'3D 전경'}</span></button>

@@ -1,8 +1,10 @@
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec"
+import { damageStage, waves, echoes, introSeconds } from "../src/map/scenePlan.ts"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { framing } from '../src/map/camera.ts'
-import { mapStyle, outline, setPalette } from '../src/map/style.ts'
+import { mapStyle, outline, setPalette, showDamage } from '../src/map/style.ts'
 import { detail, isSite, lngLat, siteIds, sites } from '../src/map/sites.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 
@@ -101,8 +103,45 @@ test('피격 전후 도형은 주변부에만 속하고 공급 시설과 분리�
     assert.ok(items.length>0)
     for (const f of items) {
       assert.equal(f.properties.site,undefined)
-      assert.ok(f.geometry.coordinates[0].every(([lng])=> Math.abs(lng)>lngLat([200,0])[0]))
+      const ring = f.geometry.coordinates[0]
+      // 모든 꼭짓점이 동일한 경계 바깥에 있어야 중앙 부지를 가로지르는 면도 걸러낸다.
+      assert.ok([0,1].some(axis=>[-1,1].some(sign=>
+        ring.every(p=>sign*p[axis]>lngLat([200,164])[axis]))))
     }
   }
   assert.equal(features.filter(f=>f.properties.paint==='insulation' && f.properties.site==='energy').length,6)
+})
+
+test('MapLibre의 실제 필터로 온전한 구역부터 마지막 잔해까지 모든 단계에서 네 부지를 보존한다',()=>{
+  const kinds={land:'land',shadow:'shadow',buildings:'solid'}
+  const filters={}
+  const map={ setFilter(name,expr){ filters[name]=featureFilter(expr).filter } }
+  assert.equal(new Set(features.filter(f=>f.properties.site).map(f=>f.properties.site)).size,4)
+  for(let stage=0;stage<=waves.length;stage++){
+    showDamage(map,stage)
+    for(const [layer,kind] of Object.entries(kinds)) {
+      const keep=filters[layer]
+      const expected=features.filter(({properties:p})=>p.kind===kind &&
+        (!p.variant || (p.stage<=stage ? p.variant==='ruins' : p.variant==='intact')))
+      const actual=features.filter(f=>keep({zoom:16},f))
+      assert.equal(actual.length,expected.length)
+      assert.ok(actual.every((f,i)=>f===expected[i]),layer+' 단계 '+stage)
+    }
+    if (stage) for(const v of ['intact','ruins']) {
+      assert.ok(features.some(f=>f.properties.stage===stage && f.properties.variant===v))
+    }
+  }
+})
+
+test('도입부와 후속 장면은 1~2발씩 외곽에서만 발생하고 시간 역순에도 같은 단계를 돌려준다',()=>{
+  assert.equal(damageStage(introSeconds),waves.length)
+  for (const [i,event] of waves.entries()) {
+    assert.equal(damageStage(event.at-.01),i)
+    assert.equal(damageStage(event.at),i+1)
+  }
+  assert.equal(damageStage(0),0)
+  for(const {points} of [...waves,...echoes]) {
+    assert.ok(points.length>0 && points.length<=2)
+    for (const [x,y] of points) assert.ok(Math.abs(x)>200 || Math.abs(y)>164)
+  }
 })

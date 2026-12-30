@@ -2,6 +2,8 @@ import type { Theme } from './sites.ts'
 
 // 첫 색은 주간 캠퍼스, 두 번째는 야간 네온이다. 색상은 설비의 운전 상태와 독립적이다.
 export const paints = {
+  scorch: ["#574c47", "#27212a"],
+  ember: ["#d96126", "#ff903c"],
   rubble: ['#9a9084', '#4f5262'],
   concrete: ['#c7bca6', '#727386'],
   ash: ['#716b61', '#2b2d3d'],

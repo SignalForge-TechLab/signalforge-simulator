@@ -17,7 +17,6 @@ export function TrendStrip({ data, current, onSeek, metric, onMetric }: Props) {
   const runs = pairs[pair].map(mode => ({ mode, values: trend(data, mode, metric) }))
   const top = axisLimit(runs.flatMap(run => run.values ?? []))
   const percent = (h: number) => h / hours * 100 + '%'
-  const x = percent(elapsed)
   return <div className="strip">
     <div className="strip-labels">
       <select aria-label="작은 그래프 지표" value={metric} onChange={e => onMetric(e.target.value as Metric)}>
@@ -32,15 +31,19 @@ export function TrendStrip({ data, current, onSeek, metric, onMetric }: Props) {
         <i className="strip-outage" key={p.start} style={{left:percent(p.start),width:percent(p.end-p.start)}}/>)}
       {runs.map(({mode,values}) => {
         if (!values) return null
+        const y = values[cursor]!
+        const delta = interval ? 0 : (values[cursor+1] ?? y) - y
         const d = linePath(values, interval, top)
         return <div className={'trace ' + mode} key={mode}>
           <svg viewBox={'0 0 ' + hours + ' 100'} preserveAspectRatio="none" aria-hidden="true">
-            <path d={d} opacity=".25"/><path d={d} style={{clipPath:'inset(0 ' + percent(hours-elapsed) + ' 0 0)'}}/>
+            <path d={d} opacity=".25"/><path d={d} className="strip-played"/>
           </svg>
-          <i className="strip-dot" style={{left:x,bottom:values[cursor]! / top * 100 + '%'}}/>
+          <i className="strip-dot" style={{
+            bottom:'calc(' + y/top*100 + '% + var(--fraction) * ' + delta/top*100 + '%)',
+          }}/>
         </div>
       })}
-      <i className="strip-time" style={{left:x}}/>
+      <i className="strip-time"/>
       <input type="range" min="0" max={hours} step="1" value={elapsed} aria-label="작은 그래프 경과 시간"
         aria-valuetext={elapsed + '시간 경과'} onChange={e => onSeek(e.currentTarget.valueAsNumber)}/>
     </div>

@@ -10,6 +10,7 @@ type Shape = {
   night: string
   bottom: number
   top: number
+  stage?: number
   variant?: 'ruins' | 'intact'
   site?: SiteId
 }
@@ -17,6 +18,7 @@ type Shape = {
 // 가상 평면도를 GeoJSON으로 생성한다. 외부 타일, 좌표 파일, 난수 시드가 필요 없다.
 export function makeDistrict(): FeatureCollection<Polygon, Shape> {
   const shapes: FeatureCollection<Polygon, Shape> = { type: 'FeatureCollection', features: [] }
+  let stage: number | undefined
   let variant: Shape['variant']
   let site: SiteId | undefined
 
@@ -26,7 +28,7 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     ring.push(ring[0]!)
     shapes.features.push({
       type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
-      properties: { paint, day, night, top, bottom, site, variant, kind: kind ?? (top ? 'solid' : 'land') },
+      properties: { paint, day, night, top, bottom, site, ...(variant ? { variant, stage } : {}), kind: kind ?? (top ? 'solid' : 'land') },
     })
   }
 
@@ -112,7 +114,7 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     }
   }
 
-  neighborhood({ rect, tree, shape, round, variant: next => { variant = next } })
+  neighborhood({ rect, tree, shape, round, variant: (next, n) => { variant = next; stage = n } })
   // 초기 도면 주위 8칸은 단순한 저층 건물과 녹지로 채운다. 가상 시설은 한 번만 생성한다.
   for (let col=-10; col<10; col++) {
     for (let row=-12; row<12; row++) {
@@ -131,6 +133,8 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     for (let row=-3; row<=4; row++) {
       const x = col*200+100, y = row*164+82
       if (row === 1 || (Math.abs(x) <= 300 && row >= -2 && row <= 0)) continue
+      // 강 건너 네 구역에는 단계별로 바뀌는 건물을 이미 그렸다.
+      if (row === 2 && Math.abs(x) <= 300) continue
       const seed = Math.abs(row * 19 + col * 7)
       if (Math.abs(col) <= 3 && row >= -2 && row <= 2 && (row === 0 || row === -1 || row === 2 || col === -1)) {
         homes(x,y,seed)

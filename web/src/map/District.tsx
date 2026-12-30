@@ -16,13 +16,13 @@ import { mapClock, powerFlow, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
-type Props = { frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
+type Props = { running: boolean; frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ frameMs, data, view, lighting, onSeek }: Props) {
+export function District({ running, frameMs, data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
@@ -83,7 +83,8 @@ export function District({ frameMs, data, view, lighting, onSeek }: Props) {
       homeView.current = initial
       let bounds = navigation(element.clientWidth, element.clientHeight, initial)
       const instance = new MapLibre({
-        container: element, style: mapStyle(theme, power.state, gridOn, daylight), center: initial.center,
+        container: element, style: mapStyle(theme, power.state, gridOn, daylight,
+          matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : 0), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
         minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
@@ -219,7 +220,7 @@ export function District({ frameMs, data, view, lighting, onSeek }: Props) {
         data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
-        {phase === 'ready' && mapRef.current && <ImpactIntro map={mapRef.current} overview={overview} onOverview={toggleOverview} home={()=>{
+        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current} overview={overview} onOverview={toggleOverview} home={()=>{
           select(null)
           if (homeView.current) mapRef.current?.jumpTo(homeView.current)
         }}/>}
@@ -262,9 +263,9 @@ function camera(element: HTMLElement, panel: HTMLElement) {
   const covered = panel.offsetLeft > 0 ? panel.offsetLeft + panel.offsetWidth : 0
   const base = framing(element.clientWidth, element.clientHeight, covered)
   if(element.parentElement?.dataset.overview==='true') {
-    // 3D 시안에서는 상세 카드용 여백을 없애고 중앙 네 부지에 맞춘다.
+    // 3D 전경에서는 중앙 네 부지와 강 건너·전면의 피해 구역이 함께 보이도록 시야를 넓힌다.
     base.padding={left:0,right:0,top:10,bottom:element.clientWidth>850 ? Math.round(element.clientHeight*.16) : 0}
-    base.zoom+=element.clientWidth > 850 ? .12 : .04
+    base.zoom-=element.clientWidth > 850 ? .38 : .49
     base.bearing=-25
     base.pitch=46
   }

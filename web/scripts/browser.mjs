@@ -13,7 +13,10 @@ const captures = process.env.SCREENSHOT_DIR
 if (captures) await mkdir(captures, { recursive: true })
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  // Mac에서 실제 GPU로 모션을 확인할 때만 지정한다. 기본 검사는 기존 소프트웨어 렌더러를 사용한다.
+  args: process.env.SF_CHROME_GPU === 'metal'
+    ? ['--enable-gpu', '--use-angle=metal']
+    : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
 })
 
 try {
@@ -145,6 +148,28 @@ try {
   }
   await page.locator('.strip input').click()
   assert.equal(await time(),48)
+  // 0.5배에서 시각이 바뀌기 전에도 진행 방향과 그래프 위치가 같은지 확인한다.
+  const head = () => page.evaluate(() => {
+    const rect = s=>document.querySelector(s).getBoundingClientRect()
+    return { x:rect('.rail b').left, line:rect('.strip-time').left,
+      percent:(rect('.rail b').left-rect('.rail').left)/rect('.rail').width }
+  })
+  await page.selectOption('.speed select', '0.5')
+  await page.click('.play')
+  await page.waitForFunction(()=>Number(document.querySelector('.slider').style.getPropertyValue('--fraction'))>.12)
+  const moving=await head()
+  assert(moving.percent>.5 && moving.percent<.5+1/96)
+  assert(Math.abs(moving.line-moving.x)<.1)
+  await page.click('.play')
+  const stopped=await head()
+  await page.waitForTimeout(150)
+  assert.deepEqual(await head(),stopped)
+  await seek(0)
+  assert.equal((await head()).percent,0)
+  await seek(96)
+  assert(Math.abs((await head()).percent-1)<.00001)
+  await page.selectOption('.speed select', '8')
+  console.log('부분 진행률, 작은 그래프, 일시정지, 양 끝점 정렬 통과')
   await page.click('.strip-switch')
   await seek(0)
   await page.click('.next-grid')

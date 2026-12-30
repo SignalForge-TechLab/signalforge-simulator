@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { playback, initialPlayer, speeds } from '../src/simulation/playback.ts'
+import { advancePosition, playback, initialPlayer, speeds } from '../src/simulation/playback.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 
 const { cases } = JSON.parse(readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url)))
@@ -47,4 +47,19 @@ test('첫 부족으로 이동할 때 소수 유지시간을 반올림하지 않�
       }
     }
   }
+})
+
+test('모든 배속에서 재생 헤드가 시각 사이를 진행하며 마지막 위치와 한 행 제한을 지킨다', () => {
+  for (const speed of speeds) {
+    const half = advancePosition(24, 500/speed, speed, 168)
+    assert.equal(half,24.5)
+    assert.equal(advancePosition(half,500/speed,speed,168),25)
+    assert.equal(advancePosition(167.9,3000,speed,168),168)
+    assert.equal(advancePosition(24,5000,speed,168),25)
+    assert.equal(advancePosition(24,-1,speed,168),24)
+  }
+  const paused=playback(toggle(initialPlayer),{type:'pause'})
+  assert.equal(paused.seekVersion,initialPlayer.seekVersion)
+  const sought=playback(paused,{type:'time',elapsed:paused.elapsed})
+  assert.notEqual(sought.seekVersion,paused.seekVersion)
 })

@@ -389,3 +389,66 @@ dialog .reset-demo { width: auto; height: 34px; padding: 0 11px; gap: 6px; color
 @media (max-width: 540px) {
   .scene .district { min-height: 360px; }
 }
+
+/* 입력은 키보드·터치에 그대로 제공하고, 위치 표시는 눈금과 동일한 폭에 놓는다. */
+.scrubber { position:relative; overflow:clip; overflow-clip-margin:6px; }
+.scrubber #elapsed { position:relative; opacity:0; }
+.scrubber:has(:focus-visible) { border-radius:6px; outline:3px solid #1368ab; }
+.rail {
+  position:absolute; inset:50% 10.5px auto; transform:translateY(-50%);
+  height:7px; background:#d4e1eb; border-radius:8px; pointer-events:none;
+}
+.rail i {
+  display:block; border-radius:inherit; width:100%; height:100%;
+  transform:scaleX(var(--ratio)); transform-origin:left center; will-change:transform;
+  background:linear-gradient(90deg,#e5470b,#ff7528 65%,#ffa83c);
+}
+.slider { --progress:calc(var(--ratio) * 100%); }
+.rail b {
+  position:absolute; top:50%; left:0; width:100%; height:0;
+  transform:translateX(var(--progress)); will-change:transform;
+}
+.rail b::before {
+  content:''; box-sizing:border-box; position:absolute; transform:translate(-50%,-50%);
+  width:19px; height:19px; border-radius:50%; background:#ff641a; border:3px solid white;
+  box-shadow:0 1px 5px #22334f4d, 0 0 0 4px #fa601e18;
+}
+.scrubber:hover .rail b::before { box-shadow:0 2px 6px #22334f39, 0 0 0 6px #fa601e30; }
+footer :is(.ticks,.periods) { margin-inline:10.5px; }
+@media (forced-colors:active) {
+  .scrubber #elapsed { opacity:1; appearance:auto; }
+  .rail { display:none; }
+}
+
+/* 지도 시간에 맞춰 밝은 패널 위에 옅은 하늘색, 노을색, 남색의 명암만 더한다. */
+@property --sky { syntax:'<color>'; inherits:true; initial-value:#dce9ff; }
+main { --sky:#dce9ff; }
+main:has([data-lighting=day]) { --sky:#cdeee9; }
+main:has([data-lighting=twilight]) { --sky:#ffdfc8; }
+main :is(header,footer) {
+  background-image:linear-gradient(105deg,color-mix(in srgb,var(--sky) 69%,white),white 48%,#fff5eb);
+}
+main :is(.scene aside,.mix,.map-options,.map-mode,.impact-actions,.site-detail) {
+  background-image:linear-gradient(145deg,white 26%,color-mix(in srgb,var(--sky) 49%,white));
+}
+.runs .result {
+  background-image:linear-gradient(120deg,#ffffff80,transparent 53%,#147baa10);
+}
+.runs .result[data-state=full] { background-image:linear-gradient(125deg,#f4faff,#dbf5ec); }
+.runs .result[data-state=off] { background-image:linear-gradient(125deg,#fff8f5,#ffded5); }
+.runs .result[data-state=partial] { background-image:linear-gradient(125deg,#fffbf2,#ffe5be); }
+.runs .result .status { background-image:linear-gradient(120deg,#fff1,transparent 42%,#091c2c30); }
+.runs .reserves .fuel .track div { background-image:linear-gradient(90deg,#ec6013,#ffad39); }
+.runs .reserves .storage .track div { background-image:linear-gradient(90deg,#008c79,#28d5a1); }
+main :is(.gain,.mix-total,.pairs button[aria-pressed=true],.map-controls button[aria-pressed=true]) {
+  background-image:linear-gradient(115deg,#132a43,#25567b);
+}
+main .mix .mix-total[data-state=off] { background-image:linear-gradient(110deg,#8d202c,#c33627); }
+main .mix .mix-total[data-state=partial] { background-image:linear-gradient(110deg,#7c3d10,#aa5100); }
+main .mix-cell[data-active=true] { background-image:linear-gradient(120deg,#ffffff4d,color-mix(in srgb,var(--accent) 14%,white)); }
+footer .play { background-image:linear-gradient(145deg,#ff8531,#d9430d 80%); box-shadow:0 3px 9px #ec60132e; }
+@media (prefers-reduced-motion:no-preference) {
+  main { transition:--sky .32s linear; }
+  .runs .track div { transition:width .2s linear; }
+  .rail b::before { transition:box-shadow .15s; }
+}

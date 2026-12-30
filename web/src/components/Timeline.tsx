@@ -1,3 +1,4 @@
+import { usePlayback } from './usePlayback'
 import { TrendStrip } from './TrendStrip'
 import type { Metric } from '../simulation/trends'
 import './strip.css'
@@ -15,6 +16,7 @@ export function Timeline({ current, data, dispatch }: Props) {
   const { playing, speed, elapsed } = current
   function setElapsed(elapsed: number) { dispatch({ type: 'time', elapsed }) }
   const total = data.hours
+  const slider = usePlayback(current, total, dispatch)
   const playLabel = playing ? '일시정지' : elapsed === total ? '처음부터 다시 재생' : '재생'
   const ticks = Array.from({ length: total / 24 + 1 }, (_, i) => i * 24)
   const periods = gridPeriods(data)
@@ -37,7 +39,7 @@ export function Timeline({ current, data, dispatch }: Props) {
         <label htmlFor="elapsed">{elapsed === total ? '관찰 종료' : '경과 시간'}</label>
         <output htmlFor="elapsed">{elapsed}<small> / {total} h</small></output>
       </div>
-      <div className="slider">
+      <div className="slider" ref={slider}>
         {expand && <TrendStrip current={current} data={data} metric={metric} onMetric={setMetric} onSeek={setElapsed}/>}
         {periods.length > 1 && <div className="periods" role="group" aria-label="외부망 구간 시작으로 이동">
           {periods.map(({ start, end, on }) => {
@@ -47,10 +49,12 @@ export function Timeline({ current, data, dispatch }: Props) {
               style={{ flex: end - start }} />
           })}
         </div>}
-        <input id="elapsed" type="range" min="0" max={total} step="1" value={elapsed}
-          aria-valuetext={elapsed + '시간 경과'}
-          style={{ backgroundSize: elapsed / total * 100 + '% 6px, 100% 6px' }}
-          onChange={event => setElapsed(event.currentTarget.valueAsNumber)} />
+        <div className="scrubber">
+          <div className="rail" aria-hidden="true"><i/><b/></div>
+          <input id="elapsed" type="range" min="0" max={total} step="1" value={elapsed}
+            aria-valuetext={elapsed + '시간 경과'}
+            onChange={event => setElapsed(event.currentTarget.valueAsNumber)} />
+        </div>
         <div className="ticks" aria-hidden="true">
           {ticks.map(t => <span key={t} className={elapsed === t ? 'active' : ''}
             style={{ left: 100 * t / total + '%' }}>{t}h</span>)}

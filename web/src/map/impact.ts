@@ -1,10 +1,7 @@
 import type { Map } from 'maplibre-gl'
-import { lngLat } from './sites.ts'
-import { impactSites } from './neighborhood.ts'
+import { lngLat, circumference, type XY } from './sites.ts'
+import { waves, echoes, loopSeconds } from './scenePlan.ts'
 
-// 한 번만 재생하는 무음 도입부다. 진행 시간은 모의 정전 시간과 독립적이다.
-export const strikeAt = 1.25
-export const introSeconds = 5.4
 const clamp = (p:number) => Math.min(1,Math.max(0,p))
 const noise = (i:number) => Math.sin(i*337 + 93) * .5 + .5
 type Brush = CanvasRenderingContext2D
@@ -37,15 +34,24 @@ function trail(ctx:Brush, time:number, direction:number) {
   const tail=end-.2
   const grad=ctx.createLinearGradient(x(tail),y(tail),x(end),y(end))
   grad.addColorStop(0,'#ffa75300'); grad.addColorStop(.82,'#ffb047'); grad.addColorStop(1,'#fffde7')
-  ctx.strokeStyle=grad; ctx.lineWidth=3.2;ctx.globalAlpha=fade
+  ctx.strokeStyle=grad; ctx.lineWidth=2.25;ctx.globalAlpha=fade
   ctx.beginPath();ctx.moveTo(x(tail),y(tail));ctx.lineTo(x(end),y(end));ctx.stroke()
-  glow(ctx,x(end),y(end),16,'255,153,55',.83)
-  glow(ctx,x(end),y(end),6,'255,255,240',1)
+  if (time < 0) {
+    ctx.save()
+    ctx.translate(x(end),y(end))
+    ctx.rotate(.82)
+    ctx.fillStyle='#334054'; ctx.strokeStyle='#ffe7bb'; ctx.lineWidth=.9
+    ctx.beginPath(); ctx.moveTo(11,0); ctx.lineTo(5,-2); ctx.lineTo(-3,-2)
+    ctx.lineTo(-5,-4); ctx.lineTo(-5,4); ctx.lineTo(-3,2); ctx.lineTo(5,2)
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore()
+  }
+  glow(ctx,x(end)-5,y(end)-5,11,'255,153,55',.83)
+  glow(ctx,x(end)-5,y(end)-5,4,'255,255,240',1)
   ctx.restore()
 }
 
 // 겹치는 원의 경계가 보이지 않도록 여러 크기의 노이즈를 조합한 열 분포를 그린다.
-// 작은 텍스처 한 장만 두 지점에서 재사용하며 종료하면 추가 프레임을 요청하지 않는다.
+// 큰 화염은 충격 직후에만 그리고, 잔불은 아래에서 미리 계산한 프레임을 공유한다.
 const side=144
 const heights=Float32Array.from({length:256*256},(_,i)=>Math.sin(i*172.17+Math.cos(i*572.3)*37))
 let flame:CanvasRenderingContext2D | null = null
@@ -154,26 +160,194 @@ function plume(ctx:Brush, t:number, seed:number) {
   }
 }
 
-export function drawImpact(canvas:HTMLCanvasElement, map:Map, t:number) {
+// 상승하는 난류를 작은 순환 텍스처로 보관한다. 건물이 늘어도 매번 픽셀을 다시 계산하지 않는다.
+const frames: HTMLCanvasElement[] = []
+function emberFrame(t: number) {
+  const k = Math.floor(t * 22) % 32
+  if (frames[k]) return frames[k]
+  const sprite = document.createElement('canvas')
+  const w = sprite.width = 64, h = sprite.height = 88
+  const brush = sprite.getContext('2d')!
+  const pixels = brush.createImageData(w,h)
+  const phase = k / 32
+  for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
+    const u = 1-j/h, x = i/w*2-1
+    const ripple = (time:number) => sample(x*4,u*4-time*7)*.22 +
+      sample(x*10,u*9-time*12)*.14 + sample(x*17,u*16-time*21)*.09
+    const turbulence = ripple(phase)*(1-phase)+ripple(phase-1)*phase
+    const heat = .77-u - Math.abs(x-u*.17+turbulence*.26)*.88 + turbulence
+    const n = 4*(j*w+i)
+    pixels.data[n] = 255
+    pixels.data[n+1] = 57+heat*402
+    pixels.data[n+2] = 9+Math.max(0,heat-.31)*414
+    pixels.data[n+3] = 255*clamp((heat+.07)*6)*clamp(u*10)*clamp((1-Math.abs(x))*8)
+  }
+  brush.putImageData(pixels,0,0)
+  frames[k] = sprite
+  return sprite
+}
+
+let smoke:HTMLCanvasElement | undefined
+function smokePuff() {
+  if (!smoke) {
+    smoke=document.createElement('canvas')
+    smoke.width=smoke.height=96
+    const ctx=smoke.getContext('2d')!
+    glow(ctx,48,48,48,'33,26,27',.65)
+    glow(ctx,39,40,33,'153,111,91',.21)
+    for(let i=0;i<16;i++) {
+      glow(ctx,48+Math.sin(i*5)*25,48+Math.cos(i*2)*25,15+6*noise(i),'58,46,45',.19)
+    }
+  }
+  return smoke
+}
+
+function smoulder(ctx:Brush, t:number, seed:number, opacity:number) {
+  ctx.save()
+  const f = .92+.1*Math.sin(t*8+seed)+.06*Math.cos(t*15+seed)
+  ctx.globalAlpha=opacity
+  // 연무는 발생 지점에서 위로 퍼지고 지면에는 불빛이 길게 비친다.
+  for (let i=0;i<12;i++) {
+    const age=(t*.24+i/12+seed*.13)%1
+    const r=8+age*34
+    const x=age*32+Math.sin(i*41+age*6+seed)*r*.45
+    const y=-age*118-6
+    const sprite=smokePuff()
+    ctx.globalAlpha=opacity*(1-age)
+    ctx.drawImage(sprite,x-r*1.4,y-r*1.4,r*2.8,r*2.8)
+  }
+  ctx.globalAlpha=opacity
+  ctx.save()
+  ctx.scale(1,.47)
+  glow(ctx,0,0,61*f,'255,75,9',.57)
+  glow(ctx,0,-4,28*f,'255,134,20',.76)
+  ctx.restore()
+  glow(ctx,0,-14,74*f,'255,77,10',.23)
+  glow(ctx,0,-12,36*f,'255,83,8',.56)
+  for (let j=0;j<3;j++) {
+    const x=(j-1)*10
+    const s=(j===1 ? 36 : 17+noise(j+seed)*10)*f
+    ctx.drawImage(emberFrame(t+seed+j*.4),x-s*.45,-s+3,s*.9,s)
+  }
+  ctx.globalCompositeOperation='lighter'
+  glow(ctx,0,-8,13*f,'255,118,22',.53)
+  for (let i=0;i<10;i++) {
+    const age=(t*.57+i*.31)%1
+    const x=Math.sin(seed+i*23+age*4)*(5+age*15)+12*age
+    const y=-age*(19+noise(i+seed)*40)
+    ctx.fillStyle='rgba(255,177,69,'+(1-age)+')'
+    ctx.fillRect(x,y,1.3,2.4)
+  }
+  ctx.restore()
+}
+
+// 공중의 작은 쿼드콥터 실루엣과 항법등. 통계에 사용되는 지점이나 경로가 아니다.
+function drone(ctx:Brush, t:number, w:number, h:number, reverse:boolean) {
+  const p=t/5.9
+  if (p<0 || p>1) return
+  const size=clamp(w/1400)*.5+.65
+  ctx.save()
+  ctx.translate((reverse?1.03-p*1.06:p*1.06-.03)*w,
+    h*((reverse ? .43 : .26)+.095*Math.sin(p*4.7)) + 3*Math.sin(t*4))
+  ctx.scale(reverse?-size:size,size)
+  ctx.rotate(.14)
+  ctx.lineCap='round'
+  for (const side of [-1,1]) for (const arm of [-1,1]) {
+    const x=side*11, y=arm*5
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x,y)
+    ctx.strokeStyle='#d3dce2';ctx.lineWidth=3.4;ctx.stroke()
+    ctx.strokeStyle='#142230';ctx.lineWidth=2.6;ctx.stroke()
+    ctx.beginPath();ctx.ellipse(x,y-1,6,1.5,0,0,Math.PI*2)
+    ctx.fillStyle='#152332bb';ctx.fill()
+    ctx.strokeStyle='#fff9';ctx.lineWidth=.7;ctx.stroke()
+    ctx.fillStyle=side>0?'#efffff':'#ff5835';ctx.fillRect(x-1.1,y,2.2,1.8)
+  }
+  ctx.fillStyle='#132337';ctx.strokeStyle='#bdcfdb';ctx.lineWidth=1
+  ctx.beginPath();ctx.ellipse(0,0,7,4,0,0,Math.PI*2);ctx.fill();ctx.stroke()
+  glow(ctx,-4,1,5,'255,53,17',.45+.4*Math.sin(t*7))
+  ctx.restore()
+}
+
+export type SceneTime = { intro:number|null; flight:number|null; fire:number }
+
+export function drawImpact(canvas:HTMLCanvasElement, map:Map, clock:SceneTime) {
   const {clientWidth:w,clientHeight:h}=canvas
-  const ratio=Math.min(devicePixelRatio,2)
+  const ratio=Math.min(devicePixelRatio,1.5)
   const ctx=canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx || !w || !h) return
   if (canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)) {
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
   }
   ctx.setTransform(ratio,0,0,ratio,0,0)
   ctx.clearRect(0,0,w,h)
-  const scale=Math.min(1.5,Math.max(.48,h/645))
-  impactSites.forEach((point,i)=>{
+  const scale=Math.max(.32,Math.min(2.2,512*2**map.getZoom()/circumference*.65))
+  const at = (point:XY, draw:()=>void) => {
     const p=map.project(lngLat(point))
-    const age=t-strikeAt-i*.29
+    if (p.x < -210 || p.x > w+210 || p.y < -130 || p.y > h+250) return
     ctx.save()
     ctx.translate(p.x,p.y)
     ctx.scale(scale,scale)
-    ctx.globalAlpha=clamp((introSeconds-t)/.85)
-    trail(ctx,age,i?1:-1)
-    plume(ctx,age,i*41)
+    draw()
     ctx.restore()
+  }
+  const {intro,flight,fire}=clock
+  const t=intro ?? Infinity
+  // 불길은 각 단계가 지난 다음에만 남는다. 수요·공급 레이어보다 낮게 그린다.
+  // 카메라 회전·축소 중에도 잔불과 연기가 네 시설이나 그 사이의 전선을 덮지 않게 한다.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0,0,w,h)
+  const core:XY[]=[[-193,-157],[193,-157],[193,157],[-193,157]]
+  core.forEach((point,i)=>{
+    const p=map.project(lngLat(point))
+    if (i===0) ctx.moveTo(p.x,p.y)
+    else ctx.lineTo(p.x,p.y)
   })
+  ctx.closePath()
+  ctx.clip('evenodd')
+  waves.forEach(({at:start,points},i)=>{
+    const age=t-start
+    if (age<.32) return
+    points.forEach(([x,y],j)=>{
+      const seed=2*i+j+1
+      const opacity=clamp((age-.32)/.92)
+      at([x,y],()=>smoulder(ctx,fire,seed,opacity))
+      const offset=Math.sign(x)*(Math.abs(x)<260?40:-23)
+      if (y<0 || y>160) {
+        at([x+Math.sign(x)*49,y-22],()=>{
+          ctx.scale(.72,.82)
+          smoulder(ctx,fire,seed+50,opacity)
+        })
+      }
+      at([x+offset,y+6],()=>{
+        ctx.scale(.58,.58)
+        smoulder(ctx,fire,seed+20,opacity*.88)
+      })
+    })
+  })
+  const lastStart=waves.at(-1)!.at
+  if (t>lastStart+.4) {
+    for(const x of [39,162]) at([x,-234],()=>{
+      ctx.scale(.65,.62)
+      smoulder(ctx,fire,x,clamp(t-lastStart-.4))
+    })
+  }
+  ctx.restore()
+  const travel=intro ?? flight
+  if (travel===null) return
+  const plan=intro===null?echoes:waves
+  const phase=intro===null?travel%loopSeconds:travel
+  plan.forEach(({at:start,points},i)=>{
+    const age=phase-start
+    if(age < -1 || age>4.8) return
+    points.forEach((point,j)=>at(point,()=>{
+      ctx.scale(.66,.66)
+      trail(ctx,age,point[0]>0?1:-1)
+      ctx.scale(.88,.88)
+      plume(ctx,age,i*41+j*23)
+    }))
+  })
+  drone(ctx,phase-.25,w,h,false)
+  drone(ctx,phase-(intro===null?10:5.9),w,h,true)
+  if (intro===null) drone(ctx,phase-21,w,h,false)
 }

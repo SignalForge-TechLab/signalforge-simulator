@@ -1,4 +1,5 @@
 import type { Map, StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
+import { waves } from './scenePlan.ts'
 import { makeDistrict } from './geometry.ts'
 import { paints, tone, type Paint } from './palette.ts'
 import type { SiteId, Theme } from './sites.ts'
@@ -39,7 +40,7 @@ function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number
   return { ground: ground!, land, solid }
 }
 
-export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number): StyleSpecification {
+export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number, initialStage = waves.length): StyleSpecification {
   const ink = colors(theme, supply, gridOn, daylight)
   return {
     version: 8,
@@ -50,15 +51,15 @@ export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, 
     },
     layers: [
       { id: 'base', type: 'background', paint: { 'background-color': ink.ground } },
-      { id: 'land', type: 'fill', source: 'district', filter: visible('land', true),
+      { id: 'land', type: 'fill', source: 'district', filter: visible('land', initialStage),
         paint: { 'fill-color': ink.land, 'fill-antialias': false } },
-      { id: 'shadow', type: 'fill', source: 'district', filter: visible('shadow', true),
+      { id: 'shadow', type: 'fill', source: 'district', filter: visible('shadow', initialStage),
         paint: { 'fill-color': ink.land, 'fill-opacity': .43 } },
       { id: 'sites', type: 'fill', source: 'district', filter: ['==', 'kind', 'site'],
         paint: { 'fill-color': ink.land, 'fill-opacity': .04 } },
       { id: 'outline', type: 'line', source: 'district', filter: ['==', 'kind', 'none'],
         paint: { 'line-color': ink.land, 'line-width': 3 } },
-      { id: 'buildings', type: 'fill-extrusion', source: 'district', filter: visible('solid', true),
+      { id: 'buildings', type: 'fill-extrusion', source: 'district', filter: visible('solid', initialStage),
         paint: {
           'fill-extrusion-color': ink.solid,
           'fill-extrusion-base': ['get', 'bottom'], 'fill-extrusion-height': ['get', 'top'],
@@ -78,14 +79,18 @@ export function setPalette(map: Map, theme: Theme, supply: Supply = 'full', grid
 }
 
 // 훼손 전후의 도형을 같은 데이터에 넣어 시작 장면을 다시 봐도 새 지도를 만들지 않는다.
-function visible(kind: string, damaged: boolean): import('maplibre-gl').FilterSpecification {
-  return ['all',['==','kind',kind],['!=','variant',damaged ? 'intact' : 'ruins']]
+function visible(kind: string, stage: number): import('maplibre-gl').FilterSpecification {
+  return ['all', ['==', 'kind', kind], ['any',
+    ['!in', 'variant', 'intact', 'ruins'],
+    ['all', ['==','variant','intact'], ['>','stage',stage]],
+    ['all', ['==','variant','ruins'], ['<=','stage',stage]],
+  ]]
 }
 
-export function showDamage(map: Map, damaged: boolean) {
-  map.setFilter('land', visible('land', damaged))
-  map.setFilter('shadow', visible('shadow', damaged))
-  map.setFilter('buildings', visible('solid', damaged))
+export function showDamage(map: Map, stage: number) {
+  map.setFilter('land', visible('land', stage))
+  map.setFilter('shadow', visible('shadow', stage))
+  map.setFilter('buildings', visible('solid', stage))
 }
 
 export function outline(map: Map, id: SiteId | null) {

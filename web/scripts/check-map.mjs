@@ -6,7 +6,10 @@ import { navigation, framing } from '../src/map/camera.ts'
 
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
-  args: ['--enable-unsafe-swiftshader','--use-angle=swiftshader'],
+  // Mac에서 실제 GPU로 모션을 확인할 때만 지정한다. 기본 검사는 기존 소프트웨어 렌더러를 사용한다.
+  args: process.env.SF_CHROME_GPU === 'metal'
+    ? ['--enable-gpu', '--use-angle=metal']
+    : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
 })
 const target = process.env.DEMO_URL ?? pathToFileURL(resolve('dist-offline/SignalForge.html')).href
 const errors = []
@@ -45,11 +48,14 @@ try {
   assert(await shown('.wire .bead'))
   assert((await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length))>0)
   await page.locator('.impact-caption').waitFor({ state: 'visible' })
+  await page.waitForFunction(() => Number(document.querySelector('.impact-canvas')?.dataset.stage) > 0)
   await page.click('.impact-caption')
+  await page.waitForSelector('.impact-canvas[data-scene=embers]')
   await page.click('[aria-label="피해 흔적"]')
   assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'false')
+  assert.equal(await page.locator('.impact-canvas').count(),0)
   await page.click('[aria-label="가상 피격 장면 다시 보기"]')
-  await page.waitForSelector('.impact-canvas')
+  await page.waitForSelector('.impact-canvas[data-scene=intro]')
   await page.keyboard.press('Escape')
   assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'true')
   assert.equal(await page.inputValue('#elapsed'),'24')
@@ -96,6 +102,7 @@ try {
   // 슬라이더를 직접 이동하지 않아도 재생 시각이 경계를 넘으면 같은 스타일이 적용된다.
   await seek(41)
   await page.click('.play')
+  await page.waitForSelector('.impact-canvas[data-scene=flight]')
   await page.waitForSelector('.district[data-skin=blend]')
   await page.waitForSelector('.district[data-skin=neon]')
   await page.click('.play')
@@ -127,6 +134,7 @@ try {
   assert.equal(await light(), 'day')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('[aria-label="가상 피격 장면 다시 보기"]').waitFor({state:'hidden'})
+  assert.equal(await page.locator('.impact-canvas').count(),0)
   assert.equal(await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length),0)
   console.log('두 지도 스타일, 구역 공급·소등·부분 공급·회복, 밝기 경계 및 동작 줄이기 통과')
 

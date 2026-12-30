@@ -18,11 +18,13 @@
   .strip-body input[type=range] { position:absolute; inset:0 auto 0 -10.5px; width:calc(100% + 21px); height:100%; opacity:0; cursor:crosshair; }
   .strip-body:focus-within { outline:2px solid #54acfc; }
   .strip-outage,.strip-time { position:absolute; inset-block:0; background:#ffebe4; }
+  .strip-played { clip-path:inset(0 calc(100% - var(--progress)) 0 0); }
+  .strip-dot, .strip-time { left:var(--progress); }
   .strip-time { width:1.5px; background:#203a56; }
   .strip-dot { z-index:1; pointer-events:none; position:absolute; transform:translate(-50%,50%); width:10px; height:10px; border-radius:50%; background:var(--trace); border:2px solid white; }
   footer.expanded { padding-block:4px; }
   footer.expanded :is(.legend,.periods) { display:none; }
-  footer.expanded .slider > input { height:36px; }
+  footer.expanded .scrubber input { height:36px; }
 }
 @media(min-width:851px) and (max-width:1099px) {
   .strip-switch span, .strip-labels small { display:none; }
