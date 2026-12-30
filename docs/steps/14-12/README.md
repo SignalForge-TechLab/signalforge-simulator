@@ -16,8 +16,8 @@
 
 1. 개발 환경에서 최초 한 번 Node.js 22.13 이상으로 `npm --prefix web ci`를 실행한다. 의존성 설치에는 네트워크가 필요할 수 있다.
 2. `npm --prefix web run build:offline`으로 `web/dist-offline/SignalForge.html`을 생성한다. 데이터나 코드를 바꾸면 다시 만든다. 이 폴더는 Git 추적 대상에서 제외한다.
-3. `npm --prefix web run test:browser`로 설치된 Chrome에서 확인한다. 다른 Chromium 실행 파일은 `CHROME_PATH` 환경 변수로 지정한다. 기존 서버 검사는 `DEMO_URL`에 로컬 주소를 지정한다. 화면을 저장하려면 `SCREENSHOT_DIR`을 저장소 밖 절대 경로로 지정한다.
-4. 시연 PC에서는 해당 HTML 하나를 Chrome으로 연다. 정보 버튼의 **첫 화면으로 돌아가기**로 카메라, 시설, 실험, 시간과 속도를 초기화한다. 테마는 유지한다.
+3. `npm --prefix web run test:browser`와 `npm --prefix web run test:map`으로 설치된 Chrome에서 확인한다. 다른 Chromium 실행 파일은 `CHROME_PATH` 환경 변수로 지정한다. 기존 서버 검사는 `DEMO_URL`에 로컬 주소를 지정한다. 화면을 저장하려면 `SCREENSHOT_DIR`을 저장소 밖 절대 경로로 지정한다.
+4. 시연 PC에서는 해당 HTML 하나를 Chrome으로 연다. 정보 버튼의 **첫 화면으로 돌아가기**로 카메라, 시설, 실험, 시간과 속도를 초기화한다. 현재 [STEP 14-16](../14-16/README.md)에서는 테마도 자동으로 초기화한다. 아래 표는 14-12 당시의 검증 기록이다.
 
 ## 검증 결과
 

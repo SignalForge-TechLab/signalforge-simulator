@@ -1,6 +1,6 @@
 # SignalForge Simulator
 
-**같은 연료로 정전을 얼마나 오래 견딜 수 있을까?** 군부대·종합병원·고등학교로 구성한 가상 구역에 연속 정전 2개와 반복 정전 3개를 비교합니다. 같은 시간·수요·초기 연료에서 두 설비 구성을 비교합니다.
+**같은 연료로 정전을 얼마나 오래 견딜 수 있을까?** 군부대·종합병원·고등학교로 구성한 가상 구역에 연속 정전 2개와 반복 정전 3개를 적용합니다. 같은 시각·수요·초기 연료에서 두 설비 구성을 비교합니다.
 
 | 구성 | 정전 시 사용할 수 있는 설비 |
 |---|---|
@@ -11,7 +11,7 @@ B의 ESS는 기본적으로 태양광으로 충전합니다. 반복 정전에서
 
 첫 화면은 24시간 경과 시점입니다. 이때 발전기 단독은 다음 한 시간의 필수 수요를 충족하지 못합니다. 마이크로그리드는 같은 시점에 연료가 2,317.93L 남아 수요를 모두 충족합니다.
 
-[STEP 14-7 시나리오와 운전 조건 선택](docs/steps/14-7/README.md) · [STEP 14-6 자동 변환과 검증](docs/steps/14-6/README.md) · [STEP 14-4 지도와 시설 상세](docs/steps/14-4/README.md) · [STEP 14-3 검증 기록](docs/steps/14-3/README.md) · [데이터 출처](DATA_SOURCES.md) · [웹 설계](docs/web-simulation.md) · [단계별 기록](docs/steps/README.md) · [협업 규칙](CONTRIBUTING.md)
+[현재 화면과 검증 기록](docs/steps/14-16/README.md) · [시나리오별 계산 조건](docs/steps/14-7/README.md) · [STEP 14-6 자동 변환과 검증](docs/steps/14-6/README.md) · [STEP 14-4 지도와 시설 상세](docs/steps/14-4/README.md) · [STEP 14-3 검증 기록](docs/steps/14-3/README.md) · [데이터 출처](DATA_SOURCES.md) · [웹 설계](docs/web-simulation.md) · [단계별 기록](docs/steps/README.md) · [협업 규칙](CONTRIBUTING.md)
 
 ## 1. 실행
 
@@ -26,7 +26,7 @@ git clone https://github.com/SignalForge-TechLab/signalforge-simulator.git
 cd signalforge-simulator
 ```
 
-**이슈 #1 브랜치를 병합 전에 처음 확인할 때**는 저장소 루트에서 `git switch --track origin/feature/1-outage-comparison`을 실행합니다. 로컬에 브랜치가 이미 있다면 `git switch feature/1-outage-comparison`을 사용합니다. 병합된 버전을 실행할 때는 최신 `main`을 사용합니다.
+일반 실행은 최신 `main`을 사용합니다. [이슈 #4](https://github.com/SignalForge-TechLab/signalforge-simulator/issues/4) 변경을 병합 전에 검토한다면 저장소 루트에서 `git fetch origin` 후 `git switch feature/4-power-map`을 실행하세요. 이미 이 브랜치로 작업한 적이 있다면 `git pull --ff-only`로 최신 커밋을 받습니다.
 
 ```bash
 cd web
@@ -50,13 +50,13 @@ npm run dev
 
 | 조작 | 화면에서 확인할 내용 |
 |---|---|
-| **3D 전경** | 시설 이름과 카드가 없는 넓은 지도로 봅니다. **비교 화면** 또는 Esc로 돌아옵니다. |
-| **피격 장면**과 **피해 흔적** | 도입부를 다시 볼 수 있습니다. 피해 흔적을 끄면 외곽 건물이 복원되고 불길·연기·비행 효과가 사라집니다. 시스템에서 움직임 줄이기를 선택하면 정적인 피해만 표시합니다. |
+| **3D 전경** | 시설 이름과 카드가 없는 넓은 지도로 봅니다. **비교 화면** 또는 Esc로 돌아오면 원래의 지도 중심·배율·방향과 2D 또는 3D 시점이 복원됩니다. |
+| **피격 장면**과 **피해 흔적** | 피격 장면을 다시 볼 때는 모의 시간이 멈춥니다. 건너뛰거나 장면이 끝난 뒤 재생 버튼으로 이어 보세요. 피해 흔적을 끄면 외곽 건물이 복원되고 불길·연기·비행 효과가 사라집니다. 시스템에서 움직임 줄이기를 선택하면 정적인 피해만 표시합니다. |
 | PC 하단 **그래프** | 작은 그래프를 열고 네 지표 중 하나를 선택합니다. 원하는 곳을 누르거나 끌면 지도와 두 조건이 함께 이동합니다. 모바일은 상단 **상세 분석**을 이용합니다. |
 | 하단 재생 버튼 또는 스페이스 | 1배속은 실제 1초에 모의 1시간입니다. 0.5·1·2·4·8배속을 선택할 수 있습니다. 입력창과 버튼에 초점이 있으면 스페이스는 해당 조작에 사용됩니다. |
 | 첫 공급 부족까지의 시간 선택 | 처음으로 미공급이 발생한 구간으로 이동합니다. B의 48.9시간은 48~49시간 구간입니다. |
 | 시나리오 변경 | 재생을 멈추고 0시간으로 돌아갑니다. 항상 A와 B를 비교하고 B 충전은 태양광만으로 돌아갑니다. |
-| 조건 변경 또는 수동 이동 | 재생을 멈춥니다. 조건만 변경하면 경과 시간은 유지됩니다. |
+| B 충전 변경 또는 시간 직접 선택 | 선택한 정수 시각에서 멈춥니다. 지도의 A·B 버튼은 시각과 재생 속도를 유지하고 표시 대상만 바꿉니다. |
 | 정전·복전 시각 또는 시간 막대의 색 구간 | 다음 전환 또는 선택 구간의 시작으로 이동합니다. 반복 정전에서 B 충전을 바꾸고 복전 시 ESS 잔량을 비교해 보세요. |
 | 지도 하단의 **시설 전력 흐름** | 선택한 조건의 한 시간 평균 공급 전력과 ESS 충·방전을 표시합니다. 누르면 두 조건의 공급원·충전량을 kWh 단위로 비교합니다. |
 | 시설별 하루 막대 | 선택한 구간으로 이동해 지도와 카드의 시간, 시설별 수요를 함께 확인합니다. |
@@ -144,7 +144,9 @@ web/
 │   ├── verify-comparison.mjs        검증 전용 필드별 수치 비교
 │   ├── comparison-output.mjs        공개용 항목 선별과 파일 교체
 │   ├── build-offline.mjs           단일 HTML 시연 파일 생성
-│   ├── browser.mjs                 브라우저 화면과 오프라인 검증
+│   ├── browser.mjs                 40개 화면의 값 80건, 시간 이동과 정적 대체 검증
+│   ├── check-map.mjs               조명·배선·전경 복귀와 마우스·터치 검사
+│   ├── profile-*.mjs               지도·버튼·8배속 성능 측정
 │   └── export-comparison.mjs        재계산·기존 파일 입력·일치 검사
 ├── src/
 │   ├── App.tsx                     읽기·실패·재시도 및 선택 시간
@@ -189,7 +191,8 @@ npm --prefix web run check
 | `npm run check` | 테스트와 빌드 연속 실행 |
 | `npm run build:offline` | 단일 파일 `web/dist-offline/SignalForge.html` 생성 |
 | `npm run test:browser` | 생성한 HTML로 Chrome에서 지도, 수치, 시간 조작, 상세 분석과 정적 대체 화면 확인 |
-| `npm run check:demo` | 단위 테스트, 일반·오프라인 빌드, 브라우저 검사 순서로 실행. 로컬 Chrome 필요 |
+| `npm run test:map` | 오프라인 빌드 후 조명·전력 흐름·전경 전환·재생·지도 이동과 배율 제한 검사 |
+| `npm run check:demo` | 단위 테스트, 일반·오프라인 빌드, `test:browser`와 `test:map` 순서로 실행. 로컬 Chrome 필요 |
 | `node scripts/profile-fast.mjs` | 오프라인 빌드 후 24~88시간을 8배속으로 재생해 화면 갱신 간격과 시간별 행 누락 여부 검사 |
 | `npm run preview` | 빌드 후 기본 [로컬 주소](http://localhost:4173/signalforge-simulator/)에서 확인 |
 
@@ -205,5 +208,7 @@ npm --prefix web run check
 [STEP 14-4](docs/steps/14-4/README.md)는 168시간 A·B1 비교에 한 개의 MapLibre 지도와 시설 상세, 주야간 전환을 연결합니다. 도면은 임의로 만든 가상 배치입니다. 건물 층수나 크기는 전력 계산에 쓰지 않습니다.
 
 [STEP 14-6](docs/steps/14-6/README.md)에서 자동화한 결과 생성을 [STEP 14-7](docs/steps/14-7/README.md)에서 다섯 사례로 확장했습니다. [재생과 시간 이동](docs/steps/14-8/README.md), [전력 흐름](docs/steps/14-9/README.md), [시설별 상세](docs/steps/14-10/README.md), [수치 대조](docs/steps/14-11/README.md), [오프라인 시연](docs/steps/14-12/README.md), [상세 분석](docs/steps/14-13/README.md)까지 이슈 #1 브랜치에서 검증했습니다.
+
+[STEP 14-16](docs/steps/14-16/README.md)에서 비교 화면을 A·B 두 구성으로 통일했습니다. 시설별 단전 여부는 따로 계산하지 않습니다. 지도 이름표·창문·센터 경고등은 모두 선택한 구성의 구역 전체 공급 상태를 나타냅니다.
 
 지도만 수정할 때는 [지도 모듈 안내](web/src/map/README.md)의 파일별 역할과 검증 항목을 확인하세요.

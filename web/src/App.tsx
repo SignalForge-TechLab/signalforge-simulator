@@ -26,7 +26,8 @@ function Screen({ data, view, capacity, lighting, current, dispatch }: ScreenPro
   return (
     <>
       <div className="scene">
-        <District running={current.playing} frameMs={current.playing ? 1000 / current.speed : 300} onSeek={seek} data={data} view={view} lighting={lighting} />
+        <District running={current.playing} onPause={() => dispatch({ type: 'pause' })}
+          frameMs={current.playing ? 1000 / current.speed : 300} onSeek={seek} data={data} view={view} lighting={lighting} />
         <ComparisonPanel capacity={capacity} id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>
       <Timeline current={current} data={data} dispatch={dispatch} />

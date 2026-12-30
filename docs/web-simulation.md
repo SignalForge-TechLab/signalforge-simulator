@@ -7,7 +7,7 @@
 | 별도 Python 환경 | 시간표 구성, 수요와 발전량 산출, 발전기·ESS 운전 계산, 결과 검증 |
 | [데이터 명세](../contracts/simulation.v1.schema.json) | 계산 환경과 웹이 공유하는 형식과 단위, 사례 길이와 필수 값 |
 | [로컬 변환 도구](steps/14-6/README.md) | Python 실행 또는 기존 v1 읽기, 다섯 사례 검증과 세 조건의 웹용 항목 선별과 저장 |
-| React + TypeScript | 사례, 비교 조건, 시간, 재생, 배속, 선택 시설과 테마를 관리할 화면 |
+| React + TypeScript | 시나리오, B 충전 방식, 시간, 재생, 배속, 선택 시설과 테마 관리 |
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
@@ -23,11 +23,16 @@
 
 1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v2.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
 2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
-3. [App.tsx](../web/src/App.tsx)가 [playback](../web/src/simulation/playback.ts)으로 사례 ID, 비교 조합, 경과 시각, 재생과 배속을 관리한다. 첫 진입은 24시간이며 사례 변경 시 기본 조합으로 0시간부터 대기한다. 조건만 바꾸면 같은 시점에서 멈춘다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
+3. [App.tsx](../web/src/App.tsx)가 [playback](../web/src/simulation/playback.ts)으로 사례 ID, B 충전 방식, 경과 시각, 재생과 배속을 관리한다. 첫 진입은 24시간이며 사례 변경 시 B의 충전을 태양광만으로 되돌리고 0시간부터 대기한다. 충전 방식만 바꾸면 같은 정수 시각에서 멈춘다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
 4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 전체 결과는 선택한 시각과 독립적으로 두 조건의 요약을 읽는다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
 5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 도면과 조명에만 적용한다. [전력 표시](steps/14-16/README.md)에는 선택한 구역 전체의 한 시간 공급량을 사용한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 두 조건의 공급원별 전력량과 ESS 충전량을 표시한다.
-
 6. [Trends.tsx](../web/src/components/Trends.tsx)는 상세 분석 창에서 선택 지표의 두 조건을 비교한다. 잔량은 초기값을 포함한 시점 자료, 충전량과 미공급량은 한 시간 단위 구간 자료다. 그래프와 시설별 막대에서 선택한 시각도 동일한 재생 상태로 전달한다.
+
+## 지도 전환과 재생
+
+- [가상 피격 장면](../web/src/map/ImpactIntro.tsx)은 실제 초 단위로 동작한다. 장면 다시 보기는 재생 상태에 `pause`를 전달한다. 재생 버튼을 누르면 같은 위치에서 이어간다.
+- [지도](../web/src/map/District.tsx)는 3D 전경에 들어갈 때 비교 화면의 중심·상대 배율·방향·기울기를 보관한다. 전경에서 나올 때 화면 크기에 맞춰 [허용 배율](../web/src/map/camera.ts)을 다시 계산한다.
+- 전선과 시설 조명의 판정은 구역 공급량을 기준으로 한다. [공급 표시 계산](../web/src/map/power.ts)은 ESS로 충전한 양을 시설에 전달한 양과 구분한다.
 
 ## 정적 사이트와 단일 HTML
 

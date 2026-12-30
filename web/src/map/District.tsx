@@ -16,13 +16,13 @@ import { mapClock, powerFlow, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
-type Props = { running: boolean; frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
+type Props = { running: boolean; onPause: () => void; frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ running, frameMs, data, view, lighting, onSeek }: Props) {
+export function District({ running, onPause, frameMs, data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
@@ -44,10 +44,6 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
     const show = !overviewRef.current
     overviewRef.current = show
     setOverview(show)
-    if (homeView.current) {
-      const home=homeView.current
-      mapRef.current?.jumpTo({ ...home, pitch:show?46:47, bearing:show?-25:home.bearing })
-    }
   }
 
   useEffect(() => {
@@ -124,8 +120,10 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
         updateLimits()
         setFlat(instance.getPitch() < 1)
       })
+      let fitting = false
       instance.on('zoomend', () => {
-        if (Math.abs(instance.getZoom() - instance.getMaxZoom()) > .001) return
+        // 화면 배치를 복원할 때는 사용자가 드래그한 중심을 그대로 둔다.
+        if (fitting || Math.abs(instance.getZoom() - instance.getMaxZoom()) > .001) return
         const current = instance.getCenter()
         const center = blockCenter(current)
         if (!center || current.distanceTo(new LngLat(...center)) < .1) return
@@ -147,20 +145,40 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
       instance.once('webglcontextlost', () => queueMicrotask(fallback))
       instance.on('error', () => { if (!mapRef.current) queueMicrotask(fallback) })
 
-      // 기기 회전 때 주목 영역을 재계산한다. 사용자가 바꾼 확대 배율과 방향은 유지한다.
+      // 전경에서 패널을 숨기면 가용 면적이 바뀐다. 레이아웃이 정해진 뒤 한 번에 맞춘다.
+      // 확대 정도는 기본 배율과의 차이로 보관해 전경에서 기기를 돌려도 복원할 수 있다.
       let last = initial
+      const snapshot = () => ({
+        center: instance.getCenter(), offset: instance.getZoom() - last.zoom,
+        bearing: instance.getBearing(), pitch: instance.getPitch(),
+        homeBearing: Math.abs(instance.getBearing() - last.bearing) < .01,
+        homePitch: Math.abs(instance.getPitch() - last.pitch) < .01,
+      })
+      let saved: ReturnType<typeof snapshot> | undefined
       observer = new ResizeObserver(() => {
         if (disposed || !map) return
         const next = camera(element, panel)
-        const zoom = instance.getZoom() + next.zoom - last.zoom
-        const home = Math.abs(instance.getBearing() - last.bearing) < .01
+        const entering = overviewRef.current && !saved
+        const returning = !overviewRef.current && saved
+        const view = returning || snapshot()
+        if (entering) saved = view
+        if (returning) saved = undefined
+        fitting = true
         bounds = navigation(element.clientWidth, element.clientHeight, next)
         instance.resize()
+        const target = entering ? next : {
+          center: view.center, zoom: next.zoom + view.offset, padding: next.padding,
+          bearing: view.homeBearing ? next.bearing : view.bearing,
+          pitch: view.homePitch ? next.pitch : view.pitch,
+        }
+        // 2D와 3D의 배율 상한이 다르므로 방향과 기울기를 먼저 복원한다.
+        instance.jumpTo({ pitch: target.pitch, bearing: target.bearing, padding: next.padding })
         updateLimits()
-        instance.jumpTo({ padding: next.padding, zoom, ...(home ? { bearing: next.bearing } : {}) })
+        instance.jumpTo({ center: target.center, zoom: target.zoom })
         alignPins(instance, pins.current)
         last = next
         homeView.current = next
+        fitting = false
       })
       observer.observe(element)
       observer.observe(panel)
@@ -252,7 +270,9 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
         data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
-        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current} overview={overview} onOverview={toggleOverview} home={()=>{
+        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current} overview={overview} onOverview={toggleOverview} onReplay={()=>{
+          // 도입부를 다시 보는 동안에도 연료·시각과 진행 막대의 소수 위치를 보존한다.
+          onPause()
           select(null)
           if (homeView.current) mapRef.current?.jumpTo(homeView.current)
         }}/>}

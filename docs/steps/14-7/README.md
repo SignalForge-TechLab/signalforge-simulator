@@ -1,6 +1,6 @@
 # STEP 14-7 · 정전 시나리오와 운전 조건 비교
 
-> 이 문서는 14-7의 검증 기록이다. [14-8](../14-8/README.md)부터 사례를 변경하면 0시간에서 멈춘다. 조건만 바꾸면 시각을 유지한다.
+> 이 문서는 14-7 당시의 검증 기록이다. [현재 화면](../14-16/README.md#a와-b의-비교-기준)에서는 A와 B를 비교하며, 반복 정전에서 B 충전 방식으로 B1과 B2를 선택한다. [14-8](../14-8/README.md)부터 사례를 변경하면 0시간에서 멈춘다. 조건만 바꾸면 시각을 유지한다.
 
 [이슈 #1](https://github.com/SignalForge-TechLab/signalforge-simulator/issues/1) · [작업 브랜치](https://github.com/SignalForge-TechLab/signalforge-simulator/tree/feature/1-outage-comparison) · [이전 단계](../14-6/README.md) · [웹 구조](../../web-simulation.md) · [자료 출처](../../../DATA_SOURCES.md)
 

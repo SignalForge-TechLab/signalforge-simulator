@@ -6,12 +6,13 @@ import { damageStage, introSeconds, waves } from './scenePlan'
 import { showDamage } from './style'
 import './intro.css'
 
-type Props = { map:Map; home:()=>void; overview:boolean; onOverview:()=>void; running:boolean }
+type Props = { map:Map; onReplay:()=>void; overview:boolean; onOverview:()=>void; running:boolean }
 
-export function ImpactIntro({ map, home, overview, onOverview, running }: Props) {
+export function ImpactIntro({ map, onReplay, overview, onOverview, running }: Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const [motion,setMotion]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [playing,setPlaying]=useState(motion)
+  // 지도를 기다리는 동안 이미 재생을 시작했다면 도입부로 덮지 않는다.
+  const [playing,setPlaying]=useState(motion && !running)
   const [damage,setDamage]=useState(true)
   const [stage,setStage]=useState(0)
   const visible = playing ? stage : damage ? waves.length : 0
@@ -77,7 +78,7 @@ export function ImpactIntro({ map, home, overview, onOverview, running }: Props)
   },[playing,running,motion,damage,map])
 
   function replay(){
-    home()
+    onReplay()
     setDamage(true)
     setStage(0)
     flight.current=0
