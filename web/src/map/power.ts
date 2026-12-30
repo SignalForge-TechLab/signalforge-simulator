@@ -25,5 +25,36 @@ export function mapSupply(flow: Flow) {
   const { delivered, share } = supplyMix(flow)
   const state: Supply = share === null ? 'idle' : delivered <= tolerance ? 'off'
     : flow.unserved_kwh > tolerance ? 'partial' : 'full'
-  return { state, label: supplyNames[state], percent: percentLabel(flow) }
+  return { state, delivered, label: supplyNames[state], percent: percentLabel(flow) }
+}
+
+// 각 행은 정확히 한 시간이다. kWh를 1시간으로 나눈 평균 kW만 지도에 표시한다.
+// 계통/태양광에서 충전으로 분기한 전력은 시설에 공급한 합계에 다시 넣지 않는다.
+export const powerSources = {
+  grid: '외부망', generator: '발전기', solar: '태양광', ess: 'ESS',
+}
+export type PowerSource = keyof typeof powerSources
+export function powerFlow(flow: Flow) {
+  const supplied = mapSupply(flow)
+  const loads = {
+    grid: flow.grid_kwh, generator: flow.generator_kwh,
+    solar: flow.pv_direct_kwh, ess: flow.ess_kwh,
+  }
+  // 혼합 공급에서는 가장 큰 공급원의 색을 쓰되 하단에는 모든 공급원을 표시한다.
+  const active = (Object.keys(loads) as PowerSource[])
+    .filter(k => loads[k] > tolerance).sort((a,b) => loads[b] - loads[a])
+  const charge = flow.pv_charge_kwh + flow.grid_charge_kwh
+  const battery = charge > tolerance ? '충전' : loads.ess > tolerance ? '방전' : '대기'
+  return {
+    ...supplied, loads, active, primary: active[0] ?? 'none',
+    solarUsed: loads.solar + flow.pv_charge_kwh,
+    gridUsed: loads.grid + flow.grid_charge_kwh,
+    charge, battery,
+  }
+}
+export type PowerFlow = ReturnType<typeof powerFlow>
+
+const whole = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+export function kw(value: number) {
+  return value > tolerance && value < .5 ? '<1' : whole.format(value)
 }

@@ -11,7 +11,7 @@ import { isSite, lngLat, siteIds, sites, type SiteId } from './sites'
 import { mapStyle, outline, setPalette } from './style'
 import { PowerLines } from './PowerLines'
 import { MapControls } from './MapControls'
-import { mapClock, mapSupply, type Lighting } from './power'
+import { mapClock, powerFlow, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
@@ -28,10 +28,12 @@ export function District({ data, view, lighting, onSeek }: Props) {
   const pins = useRef<Partial<Record<SiteId, HTMLButtonElement>>>({})
   const [selected, select] = useState<SiteId | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'static'>('loading')
+  const gridOn = view.gridOn
   const clock = mapClock(view.elapsed, lighting)
   const { theme, skin } = clock
   const [side, setSide] = useState<'left' | 'right'>('right')
-  const power = mapSupply(view[side].flow)
+  const run = view[side]
+  const power = powerFlow(run.flow)
   const previous = useRef<HTMLCanvasElement>(null)
   const [flat, setFlat] = useState(false)
 
@@ -58,7 +60,7 @@ export function District({ data, view, lighting, onSeek }: Props) {
       homeView.current = initial
       let bounds = navigation(element.clientWidth, element.clientHeight, initial)
       const instance = new MapLibre({
-        container: element, style: mapStyle(theme, power.state), center: initial.center,
+        container: element, style: mapStyle(theme, power.state, gridOn), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
         minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
@@ -127,7 +129,7 @@ export function District({ data, view, lighting, onSeek }: Props) {
 
   // 새 색상이 준비되기 전 프레임을 0.26초간 겹쳐서 중간색 전환을 부드럽게 한다.
   // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
-  const painted = useRef({ theme, state: power.state })
+  const painted = useRef({ theme, gridOn, state: power.state })
   useEffect(() => {
     const map = mapRef.current
     if (phase !== 'ready' || !map) return
@@ -135,8 +137,8 @@ export function District({ data, view, lighting, onSeek }: Props) {
     const last = painted.current
     const cover = previous.current!
     const apply = () => {
-      painted.current = { theme, state }
-      setPalette(map, theme, state)
+      painted.current = { theme, gridOn, state }
+      setPalette(map, theme, state, gridOn)
     }
     const fade = () => {
       const canvas = map.getCanvas()
@@ -147,12 +149,12 @@ export function District({ data, view, lighting, onSeek }: Props) {
       cover.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out'})
     }
     alignPins(map, pins.current)
-    if (last.theme === theme && last.state === state) return
+    if (last.theme === theme && last.gridOn === gridOn && last.state === state) return
     cover.getAnimations().forEach(a => a.cancel())
     if (last.state !== state || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
     else { map.once('render', fade); map.triggerRepaint() }
     return () => { map.off('render', fade) }
-  }, [phase, theme, power.state])
+  }, [phase, theme, power.state, gridOn])
   useEffect(() => {
     if (phase === 'ready' && mapRef.current) outline(mapRef.current, selected)
   }, [phase, selected])
@@ -191,11 +193,11 @@ export function District({ data, view, lighting, onSeek }: Props) {
   return (
     <>
       <section className={'district ' + phase} data-lighting={theme} data-skin={skin}
-        data-supply={power.state} data-mode={view[side].mode} aria-label="가상 구역의 시설별 필수 수요">
+        data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
         <div className="markers">
-          {phase !== 'loading' && <PowerLines map={mapRef.current} state={power.state}/>}
+          {phase !== 'loading' && <PowerLines map={mapRef.current} power={power} gridOn={view.gridOn} />}
           {phase !== 'loading' && siteIds.map(id => (
             <button key={phase + id} className={'pin ' + id}
               ref={node => {
@@ -207,6 +209,7 @@ export function District({ data, view, lighting, onSeek }: Props) {
               onClick={() => select(selected === id ? null : id)}>
               <i><Icon name={id} size={16} /></i>
               <b>{sites[id].name}</b>
+              {id === 'energy' && power.state === 'off' && <span className="cut-text">공급 중단</span>}
               {id !== 'energy' && <span>{loads[id].toFixed(1)} kW</span>}
             </button>
           ))}
@@ -219,8 +222,8 @@ export function District({ data, view, lighting, onSeek }: Props) {
             </button>
           ))}
         </div>}
-        {!selected && phase !== 'loading' && <EnergyMix view={view} open={() => select('energy')} />}
-        <MapControls view={view} clock={clock} side={side} chooseSide={setSide} />
+        {!selected && phase !== 'loading' && <EnergyMix run={run} power={power} open={() => select('energy')} />}
+        <MapControls view={view} power={power} clock={clock} side={side} chooseSide={setSide} />
         {phase !== 'ready' && <span className="map-notice">{phase === 'loading' ? '지도 준비 중' : '정적 지도'}</span>}
       </section>
       {selected && <SiteDetail onSeek={onSeek} data={data} view={view} id={selected} close={close} />}

@@ -120,28 +120,3 @@
   .static .pin i { display: none; }
   .static .military { left: 34%; }
 }
-
-.mix {
-  position: absolute; bottom: var(--gutter); left: var(--edge); box-shadow: var(--depth);
-  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 18px;
-  padding: 12px 15px; height: auto; border: 0; font-size: 12px; border-radius: 14px;
-}
-.mix-title, .mix-legend, .mix-legend span, .mix-line, .mix-bar { display: flex; align-items: center; }
-.mix-title { gap: 5px; font-weight: 750; }
-.mix-legend { gap: 9px; color: var(--muted); margin-left: auto; font-size: 11px; }
-.mix-legend i { width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
-.mix-line { grid-column: 1 / -1; }
-.mix-line b { width: 26px; text-align: left; }
-.mix-line b:last-child { width: 58px; text-align: right; }
-.mix-bar { flex: 1; border-radius: 5px; overflow: hidden; }
-.mix-bar span { height: 8px; }
-.district .caption { left: var(--edge); bottom: auto; top: var(--gutter); }
-@media(max-width: 940px) {
-  .mix { gap: 4px 9px; padding: 10px; }
-  .mix-legend { gap: 5px; }
-}
-@media(max-width: 850px) {
-  .district .caption { left: 7px; top: 5px; }
-  .mix { left: 9px; bottom: 9px; gap: 0; border-radius: 9px; padding: 6px 9px; font-size: 11px; }
-  .mix-legend, .mix-line { display: none; }
-}

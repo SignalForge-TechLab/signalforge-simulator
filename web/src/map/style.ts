@@ -10,8 +10,13 @@ const light = (theme: Theme): StyleSpecification['light'] => ({
 })
 
 // 한 번 만든 지오메트리에 재질만 적용한다. 시설의 조명 상태와 주변 건물의 시각을 분리한다.
-function colors(theme: Theme, supply: Supply) {
+function colors(theme: Theme, supply: Supply, gridOn: boolean) {
   const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme)]))
+  // 가상 단지 외부의 조명은 외부망 연결 상태만 반영한다.
+  if (gridOn && theme !== 'day') {
+    palette.porch = '#ffdb8b'
+    palette.lamp = '#fff0bf'
+  }
   const {ground, ...surfaces} = palette
   const land: ExpressionSpecification = [
     'match', ['get','paint'], 'ground', ground!, ...Object.entries(surfaces).flat(), '#273752',
@@ -32,8 +37,8 @@ function colors(theme: Theme, supply: Supply) {
   return { ground: ground!, land, solid }
 }
 
-export function mapStyle(theme: Theme, supply: Supply = 'full'): StyleSpecification {
-  const ink = colors(theme, supply)
+export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false): StyleSpecification {
+  const ink = colors(theme, supply, gridOn)
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
@@ -61,8 +66,8 @@ export function mapStyle(theme: Theme, supply: Supply = 'full'): StyleSpecificat
   }
 }
 
-export function setPalette(map: Map, theme: Theme, supply: Supply = 'full') {
-  const ink = colors(theme, supply)
+export function setPalette(map: Map, theme: Theme, supply: Supply = 'full', gridOn = false) {
+  const ink = colors(theme, supply, gridOn)
   map.setPaintProperty('base', 'background-color', ink.ground)
   for (const id of ['land', 'shadow', 'sites']) map.setPaintProperty(id, 'fill-color', ink.land)
   map.setPaintProperty('outline', 'line-color', ink.land)

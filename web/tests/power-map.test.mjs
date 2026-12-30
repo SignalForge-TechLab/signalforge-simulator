@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { mapClock, mapSupply } from '../src/map/power.ts'
+import { mapClock, mapSupply, powerFlow, kw } from '../src/map/power.ts'
 import { tone } from '../src/map/palette.ts'
 import { framing, navigation, boundCenter } from '../src/map/camera.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
@@ -72,7 +72,49 @@ test('3×3 이동 범위는 초기 한 칸을 중심으로 하고 전체 축소 
     const far = boundCenter(box,box.minZoom,90,-80)
     assert(far.every(v=>Math.abs(v)<1e-10))
     const close = boundCenter(box,home.zoom+1,-90,80)
-    assert.equal(close[0],-1.25*box.cell.x)
-    assert.equal(close[1],1.25*box.cell.y)
+    // zoom + 1이 16을 넘으면 부동소수점 정밀도가 달라져 차가 1에서 미세하게 벗어난다.
+    assert.ok(Math.abs(close[0] + 1.25 * box.cell.x) < 1e-14)
+    assert.ok(Math.abs(close[1] - 1.25 * box.cell.y) < 1e-14)
   }
+})
+
+test('실험 36·44·45시간의 인입 전력과 시설 공급, ESS 충방전을 구분한다', () => {
+  const solar = powerFlow(selectHour(cases.CONT168_FULL,36).B1.flow)
+  assert.equal(solar.primary, 'solar')
+  assert.equal(kw(solar.solarUsed), '1,001')
+  assert.equal(kw(solar.charge), '402')
+  assert.equal(kw(solar.delivered), '599')
+  const stored = powerFlow(selectHour(cases.MAR2026,44).B2.flow)
+  assert.equal(stored.primary, 'ess')
+  assert.equal(stored.battery, '방전')
+  assert.equal(kw(stored.delivered), '524')
+  const grid = powerFlow(selectHour(cases.MAR2026,45).B2.flow)
+  assert.equal(grid.primary, 'grid')
+  assert.equal(grid.battery, '충전')
+  assert.equal(kw(grid.charge), '800')
+  assert.equal(kw(grid.delivered), '511')
+  assert.equal(kw(grid.gridUsed), '1,311')
+})
+
+test('모든 시간의 인입 전력은 공급과 충전의 합이며 단전 시 광점을 켤 전원은 없다', () => {
+  for (const data of Object.values(cases)) for (const run of Object.values(data.conditions)) {
+    for (const row of run.series) {
+      const p = powerFlow(row)
+      const total = p.gridUsed + p.solarUsed + row.ess_kwh + row.generator_kwh
+      assert.ok(Math.abs(total - p.charge - p.delivered) <= tolerance)
+      assert.equal(p.primary === 'none', p.state === 'off' || p.state === 'idle')
+      if (p.state === 'off') assert.equal(p.percent, '0%')
+      if (p.active.length) assert.equal(p.loads[p.primary], Math.max(...Object.values(p.loads)))
+      assert.ok(p.charge <= tolerance || p.loads.ess <= tolerance)
+    }
+  }
+})
+
+test('잔량이 남아 있어도 부하에 전달되지 않으면 중단이고 무수요는 중단과 구분한다', () => {
+  const flow = { ...cases.CONT168_FULL.conditions.A.series[24], fuel_left_l: 100, soc_kwh: 40 }
+  assert.equal(powerFlow(flow).state,'off')
+  assert.equal(powerFlow({...flow, generator_kwh:0, unserved_kwh:0}).state,'idle')
+  assert.equal(powerFlow({...flow, unserved_kwh:2, pv_direct_kwh:1}).state,'partial')
+  assert.equal(kw(.34),'<1')
+  assert.equal(kw(1e-10),'0')
 })

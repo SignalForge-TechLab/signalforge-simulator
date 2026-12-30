@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 const target = process.env.DEMO_URL ?? pathToFileURL(resolve('dist-offline/SignalForge.html')).href
 const offline = target.startsWith('file:')
-const { cases } = JSON.parse(await readFile('public/data/comparison.v2.json', 'utf8'))
+const { cases, ess_capacity_kwh } = JSON.parse(await readFile('public/data/comparison.v2.json', 'utf8'))
 const format = n => n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const captures = process.env.SCREENSHOT_DIR
 if (captures) await mkdir(captures, { recursive: true })
@@ -37,7 +37,10 @@ try {
   await page.waitForSelector('.district.ready')
   await page.waitForSelector('.pin.hospital')
   assert.equal(await time(), 24)
-  assert.deepEqual(await page.locator('.mix-line b:last-child').allTextContents(), ['0%', '100%'])
+  assert.equal(await page.innerText('.mix-total em'), '· 100%')
+  await page.click('.map-mode button:first-child')
+  assert.equal(await page.innerText('.mix-total em'), '· 0%')
+  await page.click('.map-mode button:last-child')
   await shot('auto-midnight')
   const canvas = await page.locator('.maplibregl-canvas').elementHandle()
   await page.click('[aria-label="입체와 평면 전환"]')
@@ -51,7 +54,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[aria-label="입체와 평면 전환"]').innerText === '2D')
   await page.click('.B1 .shortage')
   assert.equal(await time(), 48)
-  assert.equal(await page.innerText('.B1 .status'), '공급 부족')
+  assert.equal(await page.innerText('.B1 .status'), '부분 공급')
   await seek(58)
   assert.equal(await page.innerText('.B1 .status'), '정상 공급')
   assert.equal(await page.innerText('.B1 .fuel strong'), '0.00 L')
@@ -81,13 +84,20 @@ try {
         const index = Math.min(t, data.hours - 1)
         const actual = await page.locator('.result').evaluateAll(items => items.map(el => [
           el.querySelector('.mode').textContent, el.querySelector('.fuel strong').textContent,
-          el.querySelector('dd').textContent, el.querySelector('.status').textContent,
+          el.querySelector('.missing dd')?.title ?? null, el.querySelector('.status').textContent,
+          el.querySelector('.storage strong').title, el.querySelector('.meter-title span').textContent,
         ]))
         assert.deepEqual(actual, pair.map(mode => {
           const series = data.conditions[mode].series
           const flow = series[index]
-          return [mode, format(t ? series[t - 1].fuel_left_l : data.initial_fuel_l) + ' L',
-            format(flow.unserved_kwh) + ' kWh', flow.unserved_kwh > 1e-6 ? '공급 부족' : '정상 공급']
+          const missing = flow.unserved_kwh > 1e-6
+          const supplied = data.timeline[index].demand_kw - flow.unserved_kwh
+          const stock = t ? series[t - 1].fuel_left_l : data.initial_fuel_l
+          const soc = t ? series[t - 1].soc_kwh : data.conditions[mode].initial_soc_kwh
+          return [mode, format(stock) + ' L', missing ? format(flow.unserved_kwh) + ' kWh' : null,
+            missing ? supplied > 1e-6 ? '부분 공급' : '공급 중단' : '정상 공급',
+            mode === 'A' ? 'ESS 미사용' : format(soc) + ' kWh / ' + ess_capacity_kwh + ' kWh',
+            Math.round(100 * stock / data.initial_fuel_l) + '%']
         }), id + ' ' + pair.join('/') + ' ' + t)
         assert.equal(await page.innerText('.interval b'), index + '~' + (index + 1) + '시간')
         count++
@@ -178,6 +188,13 @@ try {
     await page.waitForTimeout(150)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     assert.equal(overflow, 0, width + 'px 페이지 가로 넘침')
+    const fits = await page.evaluate(() => {
+      const card = document.querySelector('.mix-cells').getBoundingClientRect()
+      const heading = document.querySelector('.mix-heading').getBoundingClientRect()
+      return heading.bottom <= card.top &&
+        Array.from(document.querySelectorAll('.mix, .mix-cell, .mix-total')).every(el => el.scrollWidth <= el.clientWidth + 1)
+    })
+    assert(fits, width + 'px 시설 전력 흐름의 제목과 값 겹침')
     for (const selector of ['.play', '.jump', '.theme', '.pairs', '.gain', '.mix', '.trend-open']) {
       const rect = await page.locator(selector).boundingBox()
       assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1, width + 'px ' + selector)
@@ -246,6 +263,8 @@ try {
   await fallback.locator('#elapsed').fill('36')
   assert.equal(await fallback.getAttribute('.district', 'data-skin'), 'campus')
   await fallback.locator('#elapsed').fill('24')
+  await fallback.click('.map-mode button:first-child')
+  assert.ok(await fallback.locator('.alarm').isVisible())
   await fallback.click('.pin.hospital')
   await fallback.waitForSelector('.site-detail.hospital')
   await fallback.click('[aria-label="1시간 후"]')

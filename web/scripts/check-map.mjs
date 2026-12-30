@@ -35,16 +35,34 @@ try {
   const shown = sel => page.locator(sel).first().evaluate(el => getComputedStyle(el).display !== 'none')
   const panel = () => page.locator('aside').evaluate(el=>getComputedStyle(el).backgroundColor)
   const base = await panel()
+  const alarm = () => page.locator('.hub .alarm').isVisible()
+  const source = () => district.getAttribute('data-source')
+  const flow = () => page.innerText('.mix-total strong')
+  const tag = name => page.locator('.flow-tag[data-source=' + name + '] text').textContent()
   assert.equal(await light(), 'night')
   assert.equal(await skin(), 'neon')
   assert.equal(await state(), 'full')
-  assert(await shown('.bead'))
-  assert((await page.locator('.bead').first().evaluate(el=>el.getAnimations().length))>0)
+  assert(await shown('.wire .bead'))
+  assert((await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length))>0)
   await page.click('.map-mode button:first-child')
   assert.equal(await state(),'off')
-  assert(!await shown('.bead') && !await shown('.aura'))
+  assert(!await shown('.wire .bead') && !await shown('.aura'))
+  assert(await alarm())
+  assert.equal(await source(), 'none')
+  assert.match(await flow(), /0 kW.*0%/)
+  assert.equal(await page.locator('.feed[data-active=true]').count(), 0)
+  await page.click('[data-light=day]')
+  assert(await alarm())
+  await page.click('[data-light=auto]')
   assert.equal(await page.locator('.pin.hospital b').evaluate(el=>getComputedStyle(el).color),'rgb(194, 45, 34)')
   await page.click('.map-mode button:last-child')
+  assert(!await alarm())
+  assert.equal(await source(), 'generator')
+  await seek(36)
+  assert.equal(await source(), 'solar')
+  assert.equal(await tag('solar'), '태양광 1,001 kW')
+  assert.equal(await tag('ess'), 'ESS 충전 402 kW')
+  assert.match(await flow(), /599 kW.*100%/)
   for (const [t, expected, style, label] of [
     [29, 'night', 'neon', '네온'], [30, 'twilight', 'blend', '새벽'],
     [31, 'day', 'campus', '캠퍼스'], [36, 'day', 'campus', '캠퍼스'],
@@ -66,10 +84,14 @@ try {
   assert.equal(await district.getAttribute('data-mode'), 'B1')
   await seek(48)
   assert.equal(await state(),'partial')
+  assert(!await alarm())
+  assert(await shown('.wire .bead'))
   await seek(49)
   assert.equal(await state(),'off')
+  assert(await alarm())
   await seek(58)
   assert.equal(await state(),'full')
+  assert(!await alarm())
   await page.click('[data-light=night]')
   await seek(36)
   assert.equal(await light(), 'night')
@@ -85,9 +107,28 @@ try {
   assert.equal(await skin(), 'campus')
   assert.equal(await light(), 'day')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  assert.equal(await page.locator('.bead').first().evaluate(el=>el.getAnimations().length),0)
+  assert.equal(await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length),0)
   console.log('두 지도 스타일, 구역 공급·소등·부분 공급·회복, 밝기 경계 및 동작 줄이기 통과')
 
+  await page.selectOption('.scenario select', 'MAR2026')
+  await seek(44)
+  assert.equal(await source(), 'ess')
+  assert.equal(await tag('ess'), 'ESS 방전 524 kW')
+  assert.equal(await district.getAttribute('data-grid'), 'off')
+  assert(!await alarm())
+  assert.equal(await page.getAttribute('.feed[data-source=ess]', 'data-reverse'), 'true')
+  await seek(45)
+  assert.equal(await source(), 'grid')
+  assert.equal(await district.getAttribute('data-grid'), 'on')
+  assert.equal(await tag('ess'), 'ESS 충전 800 kW')
+  assert.equal(await page.getAttribute('.feed[data-source=ess]', 'data-reverse'), 'false')
+  assert.match(await flow(), /511 kW.*100%/)
+  await page.selectOption('.scenario select', 'CONT168_FULL')
+  await seek(24)
+  await page.click('.map-mode button:first-child')
+  assert.equal(await page.locator('.alarm-wave').evaluate(el => el.getAnimations().length), 0)
+  assert(await alarm())
+  console.log('센터 경고등, 태양광·발전기·ESS·계통·복전, 충방전 방향과 공급량 분리 통과')
   const before = await camera(page)
   await page.mouse.move(900,445)
   await page.mouse.down()
@@ -107,12 +148,25 @@ try {
   assert((await camera(page)).zoom < zoomed.zoom)
   await page.click('[aria-label="처음 위치로"]')
   await settle(page)
-  assert.deepEqual((await camera(page)).xy,before.xy)
+  // 7자리 반올림 후의 -0과 0은 같은 위치다. 두 축을 값으로 비교한다.
+  const restored = await camera(page)
+  assert(restored.xy.every((v, i) => v === before.xy[i]))
+  assert.equal(restored.zoom, before.zoom)
   const box = navigation(before.width,before.height,framing(before.width,before.height,before.covered))
   for(let i=0;i<5;i++){
-    await page.mouse.move(620,390)
+    // 이동한 시설 버튼 위에서 드래그하면 지도로 이벤트가 전달되지 않는다.
+    // 매번 캔버스가 실제로 드러난 지점을 찾아 같은 방향으로 드래그한다.
+    const start = await page.evaluate(() => {
+      for (const y of [354, 410, 482]) {
+        for (const x of [490, 542, 602, 654]) {
+          if (document.elementFromPoint(x, y)?.matches('.maplibregl-canvas')) return { x, y }
+        }
+      }
+    })
+    assert(start, '드래그할 지도 캔버스가 노출되어야 함')
+    await page.mouse.move(start.x, start.y)
     await page.mouse.down()
-    await page.mouse.move(1330,610,{steps:12})
+    await page.mouse.move(start.x+710, start.y+220,{steps:12})
     await page.mouse.up()
     await page.waitForTimeout(200)
   }
@@ -129,7 +183,9 @@ try {
     const clear = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect()
       const controls = rect('.map-controls')
-      return document.documentElement.scrollWidth <= innerWidth &&
+      const lamp = rect('.alarm-wave')
+      return lamp.bottom < rect('.mix').top && lamp.top >= rect('.pin.energy').bottom - 6 &&
+        document.documentElement.scrollWidth <= innerWidth &&
         controls.right < rect('.tools').left && controls.bottom <= rect('.pin.military').top
     })
     assert(clear, width + 'px에서 지도 도구와 첫 시설명 간격')
@@ -143,7 +199,18 @@ try {
   })
   // 모바일 뷰포트의 실제 touch 이벤트로 지도 엔진의 제스처 처리 경로를 통과한다.
   const area = await phone.locator('.map-viewport').boundingBox()
-  const row = Math.round(area.y+area.height*.52)
+  // 이동 후에는 표식 위치가 달라진다. 두 손가락이 모두 지도 위에서 시작하는 줄을 찾는다.
+  async function mapRow(xs) {
+    const row = await phone.evaluate(({ xs, area }) => {
+      for (const fraction of [.52, .42, .63, .34, .28, .59, .22, .68]) {
+        const y = Math.round(area.y + area.height * fraction)
+        if (xs.every(x => document.elementFromPoint(x, y)?.matches('.maplibregl-canvas'))) return y
+      }
+    }, { xs, area })
+    assert(row, '지도 위에서 제스처를 시작할 공간이 필요함')
+    return row
+  }
+  const row = await mapRow([175])
   const p0 = await camera(phone)
   await touch('touchStart',[[175,row]])
   for(let i=1;i<=10;i++) await touch('touchMove',[[175+i*8,row+2*i]])
@@ -152,7 +219,8 @@ try {
   const p1 = await camera(phone)
   assert.notDeepEqual(p1.xy,p0.xy)
   async function pinch(a,b) {
-    const fingers = r => [[190-r,row],[190+r,row]]
+    const y = await mapRow([190-a,190+a])
+    const fingers = r => [[190-r,y],[190+r,y]]
     await touch('touchStart',fingers(a))
     for(let i=1;i<=10;i++) await touch('touchMove',fingers(a+(b-a)*i/10))
     await touch('touchEnd',[])
@@ -164,6 +232,8 @@ try {
   assert((await pinch(109,38)) < larger)
   await phone.tap('[aria-label="처음 위치로"]')
   await settle(phone)
+  await phone.tap('.map-mode button:first-child')
+  assert(await phone.locator('.alarm').isVisible())
   await phone.tap('.pin.energy')
   assert(await phone.locator('.site-detail.energy').isVisible())
   assert.deepEqual(errors,[])

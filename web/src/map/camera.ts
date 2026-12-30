@@ -7,13 +7,15 @@ export function framing(width: number, height: number, covered: number) {
   const right = narrow ? 30 : 40
   // 상단 지도 도구와 첫 시설명이 겹치지 않도록 태블릿의 세로 공간을 확보한다.
   const tools = covered === 0 ? (width > 450 ? 56 : 18) : 0
-  const scale = Math.min((free - right) / (narrow ? 480 : 515), (height - tools * .6) / 355)
+  // 하단 전력 흐름 패널 위에 센터와 경고등이 보이도록 여백을 확보한다.
+  const bottom = covered === 0 ? 78 : height > 645 ? 111 : 86
+  const scale = Math.min((free - right) / (narrow ? 505 : 554), (height - tools * .6 - bottom) / 357)
   return {
     center: [0, 0] as [number, number],
     zoom: Math.log2(Math.max(.45, scale) * circumference / 512),
     bearing: narrow ? -12 : -21,
     pitch: narrow ? 40 : 47,
-    padding: { left: covered, right, top: 12 + tools, bottom: 14 },
+    padding: { left: covered, right, top: 12 + tools, bottom },
   }
 }
 

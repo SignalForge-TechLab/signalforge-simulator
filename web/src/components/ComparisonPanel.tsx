@@ -2,6 +2,8 @@ import { useRef } from 'react'
 import { experiments, type CaseId, type Scenario } from '../simulation/comparison'
 import { gridPeriods, modeTitles, periodComparison, type HourView, type SelectedRun } from '../simulation/selectors'
 import { gridState } from '../simulation/mix'
+import { kw, powerFlow } from '../map/power'
+import './reserves.css'
 import { Icon } from './Icon'
 
 const two = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -12,25 +14,45 @@ const ess = (run: SelectedRun, amount: number) => run.mode === 'A' ? '미사용'
 type Props = { data: Scenario; view: HourView; id: CaseId }
 
 type Seek = { onSeek: (hour: number) => void }
-type ResultProps = Seek & { run: SelectedRun; initial: number; showCharge: boolean }
-function Result({ run, initial, showCharge, onSeek }: ResultProps) {
+type ResultProps = Seek & { run: SelectedRun; initial: number; capacity: number }
+
+function Result({ run, initial, capacity, onSeek }: ResultProps) {
+  const { state, label, charge, battery, loads } = powerFlow(run.flow)
+  const fuelPct = Math.min(100, 100 * run.fuel / initial)
+  const socPct = capacity > 0 ? Math.min(100, 100 * run.soc / capacity) : 0
+  const noESS = run.mode === 'A'
+  const action = battery === '충전' ? '▲ 충전 ' + kw(charge) + ' kW'
+    : battery === '방전' ? '▼ 방전 ' + kw(loads.ess) + ' kW' : '대기'
   return (
-    <section className={'result ' + run.mode}>
+    <section className={'result ' + run.mode} data-state={state}>
       <div className="line">
         <h3><span className="mode">{run.mode}</span>{modeTitles[run.mode]}</h3>
-        <span className={run.short ? 'status warn' : 'status ok'}>{run.short ? '공급 부족' : '정상 공급'}</span>
+        <span className="status">{label}</span>
       </div>
-      <div className="line fuel"><span>연료 잔량</span><strong>{two.format(run.fuel)} <small>L</small></strong></div>
-      <div className="track" aria-hidden="true"><div style={{ width: 100 * run.fuel / initial + '%' }} /></div>
+      <div className="reserves">
+        <div className="fuel">
+          <div className="meter-title"><b>연료</b><span>{Math.round(fuelPct)}%</span></div>
+          <strong>{two.format(run.fuel)} <small>L</small></strong>
+          <div className="track" aria-hidden="true"><div style={{ width: fuelPct + '%' }} /></div>
+        </div>
+        <div className="storage">
+          <div className="meter-title"><b>ESS</b>
+            {!noESS && <span data-action={battery}>{action}</span>}
+          </div>
+          <strong title={noESS ? 'ESS 미사용' : ess(run, run.soc) + ' / ' + capacity + ' kWh'}>
+            {noESS ? '없음' : <>{kw(run.soc)} <small>kWh</small></>}
+          </strong>
+          <div className="track" aria-hidden="true"><div style={{ width: socPct + '%' }} /></div>
+        </div>
+      </div>
       <dl>
-        <div><dt>미공급량</dt><dd className={run.short ? 'warn' : ''}>{two.format(run.flow.unserved_kwh)} kWh</dd></div>
-        <div><dt>ESS 잔량</dt><dd>{ess(run, run.soc)}</dd></div>
-        {showCharge && <div><dt>외부 충전량</dt><dd>{ess(run, run.flow.grid_charge_kwh)}</dd></div>}
         <div><dt>첫 공급 부족까지</dt><dd>{run.firstShortage < 0 ? held(run) :
           <button className="shortage" aria-label={run.mode + ' 첫 공급 부족 구간으로 이동'}
             title={run.firstShortage + '시간 구간으로 이동'} onClick={() => onSeek(run.firstShortage)}>
             {held(run)}<Icon name="right" size={13} />
           </button>}</dd></div>
+        {run.short && <div className="missing"><dt>부족 전력</dt>
+          <dd title={two.format(run.flow.unserved_kwh) + ' kWh'}>{kw(run.flow.unserved_kwh)} kW</dd></div>}
       </dl>
     </section>
   )
@@ -88,8 +110,7 @@ function Summary({ data, view, id }: Props) {
   </>
 }
 
-export function ComparisonPanel({ data, view, id, onSeek, playing }: Props & Seek & { playing: boolean }) {
-  const showCharge = view.right.mode === 'B2' && data.outage_hours < data.hours
+export function ComparisonPanel({ data, view, id, onSeek, playing, capacity }: Props & Seek & { playing: boolean; capacity: number }) {
   const { next, restored } = gridState(data, view.index)
   const count = gridPeriods(data).filter(p => !p.on).length
   return (
@@ -108,8 +129,8 @@ export function ComparisonPanel({ data, view, id, onSeek, playing }: Props & See
         <span className="interval">{view.ended ? '직전' : '다음'} 1시간<br /><b>{view.index}~{view.index + 1}시간</b></span>
       </div>
       <div className="runs" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-        <Result run={view.left} initial={data.initial_fuel_l} showCharge={showCharge} onSeek={onSeek} />
-        <Result run={view.right} initial={data.initial_fuel_l} showCharge={showCharge} onSeek={onSeek} />
+        <Result run={view.left} initial={data.initial_fuel_l} capacity={capacity} onSeek={onSeek} />
+        <Result run={view.right} initial={data.initial_fuel_l} capacity={capacity} onSeek={onSeek} />
       </div>
       <Summary id={id} data={data} view={view} />
     </aside>

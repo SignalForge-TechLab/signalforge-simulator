@@ -69,6 +69,6 @@ function Supply({ view }: { view: HourView }) {
         <tr key={name}><th scope="row">{name}</th>
           <td>{read(left).toFixed(2)}</td><td>{read(right).toFixed(2)}</td></tr>)}</tbody>
     </table>
-    <p>총 공급량은 세 시설에 전달한 전력량입니다. ESS 충전량은 따로 표시합니다.</p>
+    <p>총 공급량은 세 시설에 전달한 전력량입니다. ESS 충전량은 따로 표시합니다. 빨간 경고등은 구역 수요가 있으나 시설에 공급한 전력이 0일 때 켜집니다.</p>
   </>
 }

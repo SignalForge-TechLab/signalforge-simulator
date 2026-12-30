@@ -74,7 +74,32 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     return h+1.2
   }
 
-  // 강과 산책로, 주변 시가지. 주 시설과 구분되도록 주변 건물은 무채색으로 그린다.
+  // 단지 바깥 주택은 낮은 지붕과 좁은 골목으로 구분한다. 위치와 색은 항상 같은 배치다.
+  function homes(x: number, y: number, seed: number) {
+    rect(x, y, 174, 138, 'lawn')
+    rect(x, y, 174, 12, 'curb')
+    rect(x, y, 174, 8, 'road')
+    rect(x, y, 8, 138, 'road')
+    for (const sign of [-1,1]) {
+      for (let n=0; n<4; n++) {
+        const k = Math.abs(seed + sign * 19 + n * 7)
+        const a = x + (n-1.5)*41, b = y + sign*(32 + k%10)
+        const w = 20 + k%7, d = 16 + k%5, h = 6 + k%3
+        const roof = k%5 < 3 ? 'clay' : k%5 === 3 ? 'tile' : 'slate'
+        rect(a, b-sign*15, 4, 25, 'lot')
+        shape(box(a+3,b-4,w+5,d+2), 'shadow', 0, 0, 'shadow')
+        rect(a,b,w,d,'plaster',h)
+        rect(a,b,w+2,d+2,roof,h+1.3,h)
+        rect(a,b,w+1,d*.64,roof,h+2.8,h+1.3)
+        rect(a,b,w,.9,'trim',h+3.4,h+2.8)
+        for (const dx of [-6,4]) rect(a+dx,b-sign*d/2,4,.7,'porch',h-1.6,h-4)
+        tree(a+14,b+sign*14,k)
+        tree(a-10,y+sign*11,k+1)
+      }
+    }
+  }
+
+  // 강과 산책로, 주변 시가지. 주변 주거 구역은 지도 배경이며 수요 합계에 들어가지 않는다.
   rect(0, 240, 4400, 114, 'park')
   rect(0, 240, 4400, 87, 'water')
   for (let i=0; i<100; i++) rect((i*113 % 1280)-640, 201+i*31%78, 6+(i%7)*2, .65, 'wave')
@@ -106,6 +131,11 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     for (let row=-3; row<=4; row++) {
       const x = col*200+100, y = row*164+82
       if (row === 1 || (Math.abs(x) === 100 && Math.abs(y) === 82)) continue
+      const seed = Math.abs(row * 19 + col * 7)
+      if (Math.abs(col) <= 3 && row >= -2 && row <= 2 && (row === 0 || row === -1 || row === 2 || col === -1)) {
+        homes(x,y,seed)
+        continue
+      }
       const park = (col + row) % 5 === 0 || (row === -2 && col === -1)
       rect(x, y, 174, 138, park ? 'lawn' : 'lot')
       if (park) {
@@ -116,7 +146,9 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
         for (let n=0; n<6; n++) {
           const code = Math.abs(row*19 + col*7 + n*5)
           const a = x + ((n%3)-1)*55, b = y + (n<3 ? -32 : 32)
-          building(a, b, 31+code%11, 32+code%19, 2+(code*3)%4, code%2 ? 'urban' : 'roof')
+          building(a, b, 31+code%11, 32+code%19, 2+(code*3)%4, code%2 ? 'urban' : 'tile')
+          rect(a-6,b-(32+code%19)/2,5,.7,'porch',6.3,4.9)
+          if (code%4) rect(a+5,b-(32+code%19)/2,5,.7,'porch',10.3,9)
         }
         for (let i=0; i<10; i++) tree(x-76+i*16, y+60, i)
       }
@@ -133,6 +165,10 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
         for (let i=20; i<80; i+=10) {
           rect(x+4*sign, y+sign*i, .45, 5, 'stripe')
           rect(x+sign*i, y-4*sign, 5, .45, 'stripe')
+        }
+        for (const distance of [32,66]) {
+          rect(x+sign*distance,y+10,1.8,1.8,'lamp',3.5,2.5)
+          rect(x+10,y+sign*distance,1.8,1.8,'lamp',3.5,2.5)
         }
         const tone = (x+y*2+sign) % 3 ? 'trim' : 'warm'
         rect(x+sign*36, y+sign*5.8, 5, 2.3, tone, 1.8)

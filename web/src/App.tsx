@@ -18,9 +18,9 @@ type Status =
   | { phase: 'failed'; reason: string }
   | { phase: 'ready'; data: Comparison }
 
-type ScreenProps = { data: Scenario; view: HourView; lighting: Lighting; current: Player; dispatch: Dispatch<Action> }
+type ScreenProps = { data: Scenario; view: HourView; capacity: number; lighting: Lighting; current: Player; dispatch: Dispatch<Action> }
 
-function Screen({ data, view, lighting, current, dispatch }: ScreenProps) {
+function Screen({ data, view, capacity, lighting, current, dispatch }: ScreenProps) {
   // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
   usePlayback(current, dispatch)
   const { id } = current
@@ -29,7 +29,7 @@ function Screen({ data, view, lighting, current, dispatch }: ScreenProps) {
     <>
       <div className="scene">
         <District onSeek={seek} data={data} view={view} lighting={lighting} />
-        <ComparisonPanel id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
+        <ComparisonPanel capacity={capacity} id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>
       <Timeline current={current} data={data} dispatch={dispatch} />
     </>
@@ -55,6 +55,7 @@ export default function App() {
     })
     return () => controller.abort()
   }, [attempt])
+  const capacity = status.phase === 'ready' ? status.data.ess_capacity_kwh : 0
   const data = status.phase === 'ready' ? status.data.cases[current.id] : null
   const view = data && selectHour(data, current.elapsed, current.pair)
   function reset() {
@@ -72,7 +73,7 @@ export default function App() {
         {data && view && <Trends id={current.id} data={data} view={view}
           onSeek={elapsed => dispatch({ type: 'time', elapsed })} />}
       </Header>
-      {data && view ? <Screen key={displayKey} view={view} data={data} lighting={lighting}
+      {data && view ? <Screen capacity={capacity} key={displayKey} view={view} data={data} lighting={lighting}
         current={current} dispatch={dispatch} /> :
         <div className="notice">
           {status.phase !== 'failed' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :

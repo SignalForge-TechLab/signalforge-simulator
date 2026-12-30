@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Map } from 'maplibre-gl'
 import { lngLat, sites, type XY } from './sites'
-import type { Supply } from './power'
+import { tolerance } from '../simulation/comparison'
+import { kw, type PowerFlow } from './power'
 
 // 전선은 공용 배전 구간과 세 갈래로 나눈 가상 배치다. 방향은 부하로 전달되는 전력을 뜻한다.
 // 좌표를 도면에 고정하고 같은 map.project로 다시 그려 드래그·회전·핀치 중에도 접점이 유지된다.
@@ -34,7 +35,27 @@ function route(points: XY[]) {
   return path + ' L' + points.at(-1)!.join(' ')
 }
 
-export function PowerLines({ map, state }: { map: Map | null; state: Supply }) {
+// 외부 인입선은 센터 방향으로, ESS 선은 충·방전에 따라 반대 방향으로 흐른다.
+// 화면에 그리는 배선은 가상의 경로이다. 모든 표식은 같은 투영 함수를 공유한다.
+const inputs: XY[][] = [
+  [[1550, 0], [200, 0], [200, -82], start],
+  [start, [151, -117]],
+  [[151, -47], start],
+  [[36,-42], start], [[41,-92], start], [[43,-122], start],
+]
+const feedSources = ['grid', 'ess', 'generator', 'solar', 'solar', 'solar'] as const
+const tagSites: XY[] = [[209, 0], [151, -117], [151, -47], [50, -108]]
+
+export function PowerLines({ map, power, gridOn }: { map: Map | null; power: PowerFlow; gridOn: boolean }) {
+  const { state, battery, charge, loads, solarUsed, gridUsed } = power
+  const flags = [gridUsed > tolerance, battery !== '대기', loads.generator > tolerance,
+    solarUsed > tolerance, solarUsed > tolerance, solarUsed > tolerance]
+  const tags = [
+    gridOn ? '외부망 ' + kw(gridUsed) + ' kW' : '외부망 끊김',
+    battery !== '대기' ? 'ESS ' + battery + ' ' + kw(charge + loads.ess) + ' kW' : '',
+    flags[2] ? '발전기 ' + kw(loads.generator) + ' kW' : '',
+    flags[3] ? '태양광 ' + kw(solarUsed) + ' kW' : '',
+  ]
   const svg = useRef<SVGSVGElement>(null)
   useLayoutEffect(() => {
     const layer = svg.current!
@@ -42,7 +63,8 @@ export function PowerLines({ map, state }: { map: Map | null; state: Supply }) {
     const lights = layer.querySelectorAll<SVGCircleElement>('.pool')
     const source = layer.querySelector<SVGGElement>('.hub')!
     const branch = layer.querySelector<SVGCircleElement>('.junction')!
-    const cuts = layer.querySelectorAll<SVGGElement>('.cut')
+    const feeds = layer.querySelectorAll<SVGGElement>('.feed')
+    const captions = layer.querySelectorAll<SVGGElement>('.flow-tag')
     function sync() {
       const {clientWidth: w, clientHeight: h} = layer
       function point(xy: XY): XY {
@@ -65,10 +87,38 @@ export function PowerLines({ map, state }: { map: Map | null; state: Supply }) {
         node.setAttribute('cy', String(y))
         node.setAttribute('r', String(Math.min(140, Math.hypot(jx-sx,jy-sy)*.37)))
       })
-      // 소등 표시만 남기며 고장 위치를 임의로 추정하지 않는다.
-      cuts.forEach((node, i) => {
-        const [x,y] = point(i ? [126,-82] : [76,-82])
-        node.setAttribute('transform', 'translate(' + x + ',' + y + ')')
+      feeds.forEach((group,i) => {
+        const coords = inputs[i]!.map(point)
+        const [x,y] = coords[0]!
+        // 태양광 패널에서 모이는 전력은 짧은 곡선으로 구분한다.
+        const d = i >= 3 ? 'M' + x + ' ' + y + ' Q' + (x+sx)/2 + ' ' + (Math.min(y,sy)-26) + ' ' + sx + ' ' + sy
+          : route(coords)
+        for (const line of group.children) line.setAttribute('d', d)
+      })
+
+      // 이름표·경고등이 우선이다. 공간이 좁거나 줌으로 밀려난 보조 표식은 하단 표에서 확인한다.
+      const left = map?.getPadding().left ?? 0
+      const occupied = Object.values(sites).map(site => {
+        const [x,y] = point(site.center)
+        return { x, y: y-22, half: site === sites.energy ? 86 : 89, height: 40 }
+      })
+      captions.forEach((tag,i) => {
+        const [ax,ay] = point(tagSites[i]!)
+        const half = Number(tag.dataset.half)
+        const dx = i === 3 ? -half : half
+        const spots: XY[] = [[dx,-15],[dx,16],[0,29],[0,-32],[-dx,10]]
+        tag.style.display = 'none'
+        if (!tag.textContent || !map || w-left < 635) return
+        for (const [ox,oy] of spots) {
+          const x = ax + ox, y = ay + oy
+          if (x-half < left+24 || x+half > w-20 || y < 85 || y > h-(h > 645 ? 156 : 118)) continue
+          if (x+half > w-78 && y < 251) continue
+          if (occupied.some(r => Math.abs(x-r.x) < r.half+half+5 && Math.abs(y-r.y) < r.height+16)) continue
+          occupied.push({x,y,half,height:14})
+          tag.style.display = ''
+          tag.setAttribute('transform', 'translate(' + x + ',' + y + ')')
+          break
+        }
       })
     }
     sync()
@@ -76,18 +126,28 @@ export function PowerLines({ map, state }: { map: Map | null; state: Supply }) {
     const observer = new ResizeObserver(sync)
     observer.observe(layer)
     return () => { observer.disconnect(); map?.off('move', sync) }
-  }, [map])
+  }, [map, power, gridOn])
 
   return <svg ref={svg} className="power-lines" aria-hidden="true">
     <defs>
-      <radialGradient id="break-light"><stop stopColor="#ff8b23" stopOpacity=".66"/>
-        <stop offset="1" stopColor="#ff6f0a" stopOpacity="0"/></radialGradient>
+      <radialGradient id="alarm-light">
+        <stop stopColor="#ffdbcf"/><stop offset=".2" stopColor="#ff2433" stopOpacity=".96"/>
+        <stop offset=".52" stopColor="#ff1236" stopOpacity=".59"/><stop offset="1" stopColor="#ff0015" stopOpacity="0"/>
+      </radialGradient>
+      <radialGradient id="alarm-lens" cx=".38" cy=".3">
+        <stop stopColor="white"/><stop offset=".36" stopColor="#ffac99"/><stop offset="1" stopColor="#fb1325"/>
+      </radialGradient>
       <radialGradient id="window-light"><stop stopColor="#ffca65" stopOpacity=".46"/>
         <stop offset="1" stopColor="#ffb854" stopOpacity="0"/></radialGradient>
       <radialGradient id="hub-light"><stop stopColor="currentColor" stopOpacity=".95"/>
         <stop offset="1" stopColor="currentColor" stopOpacity="0"/></radialGradient>
     </defs>
     {offsets.map((_, i) => <circle key={i} className="pool" fill="url(#window-light)"/>)}
+    {inputs.map((_,i) => <g key={i} className="feed" data-source={feedSources[i]}
+      data-active={flags[i]} data-reverse={i === 1 && battery === '방전'}>
+      <path className="bed"/><path className="shine"/><path className="core"/>
+      <path className="pulse bloom"/><path className="pulse bead"/>
+    </g>)}
     {lines.map((_,i) => <g key={i} className="wire">
       <path className="bed"/><path className="shine"/><path className="core"/>
       <path className="pulse bloom"/><path className="pulse bead"/>
@@ -97,11 +157,21 @@ export function PowerLines({ map, state }: { map: Map | null; state: Supply }) {
       <circle className="aura" r="48" fill="url(#hub-light)"/>
       <circle className="halo" r="17"/><circle className="ring" r="10"/>
       <circle className="node" r="5"/>
+      {state === 'off' && <g className="alarm">
+        <circle className="alarm-haze" r="49" fill="url(#alarm-light)"/>
+        <circle className="alarm-wave" r="20" fill="none" stroke="#ff5b55" strokeWidth="2"/>
+        <circle r="13" fill="#9d0011" stroke="#ffefdf" strokeWidth="2"/>
+        <circle r="10" fill="url(#alarm-lens)"/>
+        <path d="M0 -5 V1 M0 5 V5.2" stroke="white" strokeWidth="2.6" strokeLinecap="round"/>
+      </g>}
     </g>
-    {[0,1].map(i => <g key={i} className="cut" visibility={state === 'off' ? 'visible' : 'hidden'}>
-      <circle r="18" fill="url(#break-light)"/>
-      <circle r="8" fill="#392514" stroke="#fdaf5d" strokeWidth="1.4"/>
-      <path d="M-3 3 L0 -3 M1 3 L4 -3" stroke="#ffc27c" strokeWidth="1.8" strokeLinecap="round"/>
-    </g>)}
+    {tags.map((text,i) => {
+      const half = i === 0 && !gridOn ? 53 : i === 1 ? 72 : 64
+      return <g className="flow-tag" key={i} data-half={half} data-source={feedSources[i]}>
+        <rect x={-half} y="-13" width={half*2} height="26" rx="13"/>
+        <circle cx={-half+12} cy="0" r="4"/>
+        <text x="6" textAnchor="middle" y="4.4">{text}</text>
+      </g>
+    })}
   </svg>
 }

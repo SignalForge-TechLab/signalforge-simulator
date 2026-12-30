@@ -1,0 +1,70 @@
+/* 좌우 게이지의 기준은 각각 실험 초기 연료와 저장장치 정격 용량이다. */
+.runs { border-top: none; display: grid; gap: 10px; margin-bottom: 12px; }
+.runs .result {
+  --signal: #007b60;
+  background: #f2f7fa; border: 1px solid #e2ebf0; padding: 14px;
+  border-radius: 14px; min-width: 0;
+}
+.runs [data-state=off] { --signal: #b32a1b; background: #fff0eb; border-color: #ffd5c9; }
+.runs [data-state=partial] { --signal: #995004; background: #fff5e6; border-color: #ffddac; }
+.runs [data-state=idle] { --signal: #5b7082; }
+.runs .result h3 { font-size: 15px; }
+.runs .result .status { color: white; background: var(--signal); padding: 6px 9px; border-radius: 15px; font-size: 12px; }
+.runs .status::before { display: none; }
+.reserves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 13px 0; }
+.reserves > div { min-width: 0; }
+.runs .result .fuel { margin: 0; }
+.meter-title { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: #40596f; gap: 3px; }
+.meter-title span { font-size: 12px; font-weight: 700; }
+.meter-title [data-action=충전] { color: #007059; }
+.meter-title [data-action=방전] { color: #9d5100; }
+.reserves strong { display: block; margin: 6px 0 5px; font-size: 22px; letter-spacing: -.035em; line-height: 1.2; white-space: nowrap; }
+.runs .result .fuel strong { font-size: 22px; }
+.reserves small, .reserves .fuel small { font-size: 13px; }
+.reserves .track { margin: 0; height: 12px; background: #d8e3ed; }
+.reserves .fuel .track div { background: #f47c1f; }
+.reserves .storage .track div { background: #04a780; }
+.runs .A .storage strong { color: #758899; font-size: 17px; line-height: 26px; }
+.runs [data-state=off] .fuel strong,.runs [data-state=off] .fuel small,.runs .missing dd { color: #b3321e; }
+.runs [data-state=off] .fuel .track { background: repeating-linear-gradient(-52deg,#ffe1d7 0px 6px,#f6c5b7 6px 11px); }
+.runs .result dl { gap: 5px; }
+.runs .result dt { font-size: 13px; }
+.runs .result dd { font-size: 15px; }
+.runs .result .missing dd { font-size: 17px; }
+.runs .shortage { background: transparent; }
+@media (max-width:1300px), (max-height:820px) {
+  .runs { gap: 8px; margin-bottom: 9px; }
+  .runs .result { padding: 11px; }
+  .reserves { margin: 9px 0; gap: 10px; }
+  .reserves strong, .runs .result .fuel strong { font-size: 19px; margin: 4px 0; }
+  .runs .A .storage strong { font-size: 16px; line-height: 23px; }
+  .runs .result dd,.runs .result .missing dd { font-size: 14px; }
+  .reserves .track { height: 10px; }
+}
+@media (min-width:851px) and (max-height:750px) {
+  .runs .result { padding: 8px 10px; }
+  .reserves { margin: 7px 0; }
+  .runs .result dl { gap: 2px; }
+}
+@media (max-width:700px) {
+  .runs { gap: 6px; }
+  .runs .result { padding: 8px; border-radius: 10px; }
+  .runs .result > .line { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .runs .result h3 { font-size: 12px; gap: 4px; }
+  .runs .result .status { font-size: 10px; padding: 3px 6px; }
+  .reserves { gap: 5px; margin: 6px 0; }
+  .reserves strong, .runs .result .fuel strong, .runs .A .storage strong { font-size: 14px; line-height: 18px; }
+  .reserves .track { height: 7px; }
+  .meter-title, .meter-title span { font-size: 10px; }
+  .reserves small, .reserves .fuel small { font-size: 10px; }
+  .runs .result dl > div { flex-wrap: wrap; }
+  .runs .result dt,.runs .result dd,.runs .result .missing dd { font-size: 11px; }
+  .runs .result .shortage svg { width: 10px; }
+}
+@media (max-width:510px) {
+  .reserves { grid-template-columns: 1fr; gap: 7px; }
+  .reserves > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px; }
+  .reserves .track,.reserves .storage .meter-title { grid-column: 1 / -1; }
+  .reserves .storage strong { grid-column: 1 / -1; text-align: right; }
+  .reserves strong,.runs .result .fuel strong,.runs .A .storage strong { font-size: 13px; text-align: right; margin: 0; }
+}

@@ -1,15 +1,14 @@
 import { Icon } from '../components/Icon'
 import type { HourView } from '../simulation/selectors'
-import { mapSupply, type MapClock } from './power'
+import type { PowerFlow, MapClock } from './power'
 
 type Props = {
-  view: HourView; clock: MapClock
+  view: HourView; clock: MapClock; power: PowerFlow
   side: 'left' | 'right'; chooseSide: (value: 'left' | 'right') => void
 }
 
 // 현재 비교 중인 둘 중 하나만 지도에 표시한다. 비교표와 경과 시간은 건드리지 않는다.
-export function MapControls({ view, clock, side, chooseSide }: Props) {
-  const power = mapSupply(view[side].flow)
+export function MapControls({ view, clock, side, power, chooseSide }: Props) {
   return <div className="map-controls">
     <div className="map-options" title="실험 시각과 지도 스타일 · 상단에서 자동, 주간, 야간을 선택하세요">
       <span className="sim-clock">
