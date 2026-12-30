@@ -10,11 +10,14 @@ import { selectHour } from '../src/simulation/selectors.ts'
 
 const data = JSON.parse(readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url), 'utf8')).cases.CONT168_FULL
 const style = mapStyle('day')
-const { features } = style.sources.district.data
+const fixed = style.sources.district.data.features
+const perimeter = style.sources.perimeter.data.features
+const features = [...fixed, ...perimeter]
 
 test('지도는 자체 GeoJSON만 사용하며 모든 다각형이 닫혀 있고 높이와 두 가지 색이 유효하다', () => {
-  assert.deepEqual(Object.keys(style.sources), ['district'])
+  assert.deepEqual(Object.keys(style.sources), ['district', 'perimeter'])
   assert.equal(style.sources.district.type, 'geojson')
+  assert.equal(style.sources.perimeter.type, 'geojson')
   assert.ok(!JSON.stringify(style).includes('http'))
   for (const { geometry, properties: p } of features) {
     const ring = geometry.coordinates[0]
@@ -112,6 +115,16 @@ test('피격 전후 도형은 주변부에만 속하고 공급 시설과 분리�
   assert.equal(features.filter(f=>f.properties.paint==='insulation' && f.properties.site==='energy').length,6)
 })
 
+test('피해 단계 갱신은 외곽 소스에만 적용하며 같은 도형을 중복 렌더링하지 않는다',()=>{
+  assert.ok(fixed.length && perimeter.length)
+  assert.ok(fixed.every(f=>!f.properties.variant))
+  assert.ok(perimeter.every(f=>f.properties.variant && !f.properties.site))
+  assert.equal(new Set(features).size, features.length)
+  const updated=[]
+  showDamage({setFilter(id){ updated.push(id) }}, 2)
+  assert.deepEqual(updated, style.layers.filter(l=>l.source==='perimeter').map(l=>l.id))
+})
+
 test('MapLibre의 실제 필터로 온전한 구역부터 마지막 잔해까지 모든 단계에서 네 부지를 보존한다',()=>{
   const kinds={land:'land',shadow:'shadow',buildings:'solid'}
   const filters={}
@@ -120,10 +133,11 @@ test('MapLibre의 실제 필터로 온전한 구역부터 마지막 잔해까지
   for(let stage=0;stage<=waves.length;stage++){
     showDamage(map,stage)
     for(const [layer,kind] of Object.entries(kinds)) {
-      const keep=filters[layer]
+      const staticFilter=featureFilter(style.layers.find(l=>l.id===layer).filter).filter
+      const keep=filters['perimeter-'+layer]
       const expected=features.filter(({properties:p})=>p.kind===kind &&
         (!p.variant || (p.stage<=stage ? p.variant==='ruins' : p.variant==='intact')))
-      const actual=features.filter(f=>keep({zoom:16},f))
+      const actual=[...fixed.filter(f=>staticFilter({zoom:16},f)),...perimeter.filter(f=>keep({zoom:16},f))]
       assert.equal(actual.length,expected.length)
       assert.ok(actual.every((f,i)=>f===expected[i]),layer+' 단계 '+stage)
     }

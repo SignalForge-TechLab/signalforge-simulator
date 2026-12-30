@@ -61,7 +61,7 @@ h3 { gap: 8px; font-size: 16px; }
 .fuel strong { color: #1b3448; font-size: 20px; }
 .fuel small { font-size: 14px; }
 .track { height: 7px; border-radius: 6px; background: #eef2f6; margin: 6px 0 12px; overflow: hidden; }
-.track div { height: 100%; border-radius: inherit; background: #637d99; }
+.track div { transform-origin: left center; height: 100%; border-radius: inherit; background: #637d99; }
 .B1 .track div { background: var(--teal); }
 dl { display: grid; gap: 6px; }
 dd { font-size: 14px; font-weight: 680; }
@@ -421,10 +421,10 @@ footer :is(.ticks,.periods) { margin-inline:10.5px; }
 }
 
 /* 지도 시간에 맞춰 밝은 패널 위에 옅은 하늘색, 노을색, 남색의 명암만 더한다. */
-@property --sky { syntax:'<color>'; inherits:true; initial-value:#dce9ff; }
-main { --sky:#dce9ff; }
-main:has([data-lighting=day]) { --sky:#cdeee9; }
-main:has([data-lighting=twilight]) { --sky:#ffdfc8; }
+@property --sky { syntax:'<color>'; inherits:false; initial-value:#dce9ff; }
+main :is(header,footer,.scene aside,.mix,.map-options,.map-mode,.impact-actions,.site-detail) { --sky:#dce9ff; }
+main:has([data-lighting=day]) :is(header,footer,.scene aside,.mix,.map-options,.map-mode,.impact-actions,.site-detail) { --sky:#cdeee9; }
+main:has([data-lighting=twilight]) :is(header,footer,.scene aside,.mix,.map-options,.map-mode,.impact-actions,.site-detail) { --sky:#ffdfc8; }
 main :is(header,footer) {
   background-image:linear-gradient(105deg,color-mix(in srgb,var(--sky) 69%,white),white 48%,#fff5eb);
 }
@@ -448,7 +448,7 @@ main .mix .mix-total[data-state=partial] { background-image:linear-gradient(110d
 main .mix-cell[data-active=true] { background-image:linear-gradient(120deg,#ffffff4d,color-mix(in srgb,var(--accent) 14%,white)); }
 footer .play { background-image:linear-gradient(145deg,#ff8531,#d9430d 80%); box-shadow:0 3px 9px #ec60132e; }
 @media (prefers-reduced-motion:no-preference) {
-  main { transition:--sky .32s linear; }
-  .runs .track div { transition:width .2s linear; }
+  main :is(header,footer,.scene aside,.mix,.map-options,.map-mode,.impact-actions,.site-detail) { transition:--sky .32s linear; }
+  .runs .track div { transition:transform .2s linear; }
   .rail b::before { transition:box-shadow .15s; }
 }

@@ -28,6 +28,7 @@ function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number
   const edge = supply === 'full' ? theme === 'night' ? '#59edff' : lowLight ? '#ffdfaa' : '#f6ffff'
     : supply === 'partial' ? '#f7a851' : palette.rim!
   const dim = (supply === 'off' || supply === 'idle') && lowLight
+  const urban: ExpressionSpecification = ['case', ['==', ['get','paint'], 'roof'], palette.urban!, land]
   const solid: ExpressionSpecification = ['case', ['has','site'],
     ['match', ['get','paint'], ['panes','warm'], glow, 'rim', edge,
       'glass', dim ? '#101826' : lowLight ? '#3e516a' : land,
@@ -36,35 +37,47 @@ function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number
       ['roof','greenRoof','blueRoof','trim'], dim ? '#28364a' : lowLight ? ['match',['get','paint'],'roof','#acb6c6',land] : land,
       'panel', dim ? '#101d31' : land, land],
     // 주변 건물이 주 시설보다 밝아지지 않도록 조절한다.
-    ['case', ['==', ['get','paint'], 'roof'], palette.urban!, land]]
-  return { ground: ground!, land, solid }
+    urban]
+  return { ground: ground!, land, solid, urban }
 }
 
 export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number, initialStage = waves.length): StyleSpecification {
   const ink = colors(theme, supply, gridOn, daylight)
+  // 피해 단계가 달라져도 중앙 시설과 도로의 타일은 다시 처리하지 않는다.
+  const { features } = makeDistrict()
+  const fixed = features.filter(f => !f.properties.variant)
+  const changed = features.filter(f => f.properties.variant)
+  const extrusion = {
+    'fill-extrusion-base': ['get', 'bottom'] as ExpressionSpecification,
+    'fill-extrusion-height': ['get', 'top'] as ExpressionSpecification,
+    'fill-extrusion-vertical-gradient': true,
+  }
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
     light: light(theme),
     sources: {
-      district: { type: 'geojson', data: makeDistrict(), maxzoom: 19, tolerance: .08 },
+      district: { type: 'geojson', data: { type: 'FeatureCollection', features: fixed }, maxzoom: 19, tolerance: .08 },
+      perimeter: { type: 'geojson', data: { type: 'FeatureCollection', features: changed }, maxzoom: 19, tolerance: .08 },
     },
     layers: [
       { id: 'base', type: 'background', paint: { 'background-color': ink.ground } },
-      { id: 'land', type: 'fill', source: 'district', filter: visible('land', initialStage),
+      { id: 'land', type: 'fill', source: 'district', filter: ['==', 'kind', 'land'],
         paint: { 'fill-color': ink.land, 'fill-antialias': false } },
-      { id: 'shadow', type: 'fill', source: 'district', filter: visible('shadow', initialStage),
+      { id: 'perimeter-land', type: 'fill', source: 'perimeter', filter: visible('land', initialStage),
+        paint: { 'fill-color': ink.land, 'fill-antialias': false } },
+      { id: 'shadow', type: 'fill', source: 'district', filter: ['==', 'kind', 'shadow'],
+        paint: { 'fill-color': ink.land, 'fill-opacity': .43 } },
+      { id: 'perimeter-shadow', type: 'fill', source: 'perimeter', filter: visible('shadow', initialStage),
         paint: { 'fill-color': ink.land, 'fill-opacity': .43 } },
       { id: 'sites', type: 'fill', source: 'district', filter: ['==', 'kind', 'site'],
         paint: { 'fill-color': ink.land, 'fill-opacity': .04 } },
       { id: 'outline', type: 'line', source: 'district', filter: ['==', 'kind', 'none'],
         paint: { 'line-color': ink.land, 'line-width': 3 } },
-      { id: 'buildings', type: 'fill-extrusion', source: 'district', filter: visible('solid', initialStage),
-        paint: {
-          'fill-extrusion-color': ink.solid,
-          'fill-extrusion-base': ['get', 'bottom'], 'fill-extrusion-height': ['get', 'top'],
-          'fill-extrusion-vertical-gradient': true,
-        } },
+      { id: 'perimeter-buildings', type: 'fill-extrusion', source: 'perimeter', filter: visible('solid', initialStage),
+        paint: { ...extrusion, 'fill-extrusion-color': ink.urban } },
+      { id: 'buildings', type: 'fill-extrusion', source: 'district', filter: ['==', 'kind', 'solid'],
+        paint: { ...extrusion, 'fill-extrusion-color': ink.solid } },
     ],
   }
 }
@@ -72,25 +85,25 @@ export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, 
 export function setPalette(map: Map, theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number) {
   const ink = colors(theme, supply, gridOn, daylight)
   map.setPaintProperty('base', 'background-color', ink.ground)
-  for (const id of ['land', 'shadow', 'sites']) map.setPaintProperty(id, 'fill-color', ink.land)
+  for (const id of ['land', 'shadow', 'sites', 'perimeter-land', 'perimeter-shadow']) map.setPaintProperty(id, 'fill-color', ink.land)
   map.setPaintProperty('outline', 'line-color', ink.land)
   map.setPaintProperty('buildings', 'fill-extrusion-color', ink.solid)
+  map.setPaintProperty('perimeter-buildings', 'fill-extrusion-color', ink.urban)
   map.setLight(light(theme)!)
 }
 
 // 훼손 전후의 도형을 같은 데이터에 넣어 시작 장면을 다시 봐도 새 지도를 만들지 않는다.
 function visible(kind: string, stage: number): import('maplibre-gl').FilterSpecification {
   return ['all', ['==', 'kind', kind], ['any',
-    ['!in', 'variant', 'intact', 'ruins'],
     ['all', ['==','variant','intact'], ['>','stage',stage]],
     ['all', ['==','variant','ruins'], ['<=','stage',stage]],
   ]]
 }
 
 export function showDamage(map: Map, stage: number) {
-  map.setFilter('land', visible('land', stage))
-  map.setFilter('shadow', visible('shadow', stage))
-  map.setFilter('buildings', visible('solid', stage))
+  map.setFilter('perimeter-land', visible('land', stage))
+  map.setFilter('perimeter-shadow', visible('shadow', stage))
+  map.setFilter('perimeter-buildings', visible('solid', stage))
 }
 
 export function outline(map: Map, id: SiteId | null) {

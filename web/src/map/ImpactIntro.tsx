@@ -1,7 +1,7 @@
 import type { Map } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { drawImpact } from './impact'
+import { createImpactRenderer } from './impact'
 import { damageStage, introSeconds, waves } from './scenePlan'
 import { showDamage } from './style'
 import './intro.css'
@@ -48,10 +48,12 @@ export function ImpactIntro({ map, home, overview, onOverview, running }: Props)
 
   // 도입부와 모의 시계는 독립이다. 일시정지하면 불씨만 남기고 후속 장면은 멈춘다.
   useEffect(()=>{
-    if (!motion || !damage) return
+    if (!motion || !damage || !canvas.current) return
+    const renderer=createImpactRenderer(canvas.current,map)
+    if (!renderer) return
     const start=performance.now()
     let last=start, frame=0, landed=0
-    function next(now:number) {
+    const next=(now:number)=>{
       if(!canvas.current) return
       const elapsed=(now-start)/1000
       if(playing && elapsed>=introSeconds) { setPlaying(false); return }
@@ -66,12 +68,12 @@ export function ImpactIntro({ map, home, overview, onOverview, running }: Props)
       const dt=Math.min(delta,120)/1000
       fire.current+=dt
       if (!playing && running) flight.current+=dt
-      drawImpact(canvas.current,map,{
+      renderer.draw({
         intro:playing?elapsed:null, flight:running?flight.current:null, fire:fire.current,
       })
     }
     frame=requestAnimationFrame(next)
-    return ()=>cancelAnimationFrame(frame)
+    return ()=>{ cancelAnimationFrame(frame); renderer.dispose() }
   },[playing,running,motion,damage,map])
 
   function replay(){

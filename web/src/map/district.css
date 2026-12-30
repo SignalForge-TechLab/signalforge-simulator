@@ -13,6 +13,7 @@
   border: 0; padding: 6px 12px 6px 6px; font-size: 14px; height: 39px;
   transform: translate(-50%, calc(-100% - 18px));
 }
+.ready .pin { left: 0; top: 0; }
 .pin[hidden] { display: none; }
 .pin span { color: var(--muted); font-size: 13px; font-weight: 650; }
 .pin i, .site-detail i {

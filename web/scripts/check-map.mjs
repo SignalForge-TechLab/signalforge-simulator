@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 const target = process.env.DEMO_URL ?? pathToFileURL(resolve('dist-offline/SignalForge.html')).href
 const errors = []
 async function open(width, touch) {
-  const page = await browser.newPage({ hasTouch: touch, viewport: {width, height: 900} })
+  const page = await browser.newPage({ hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, viewport: {width, height: 900} })
   page.setDefaultTimeout(16000)
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(target)
@@ -51,6 +51,24 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('.impact-canvas')?.dataset.stage) > 0)
   await page.click('.impact-caption')
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
+  // 건너뛰어도 잔불은 보이고, 중앙 네 부지의 기준점에는 화염 픽셀이 없어야 한다.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.impact-canvas')
+    const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+    return pixels.some((v,i) => i%4===3 && v>32)
+  })
+  const clearCenters = await page.locator('.impact-canvas').evaluate(canvas => {
+    const area = canvas.getBoundingClientRect()
+    const pins = [...document.querySelectorAll('.pin')]
+    return pins.length === 4 && pins.every(pin => {
+      const rect = pin.getBoundingClientRect()
+      const x = (rect.left + rect.width/2 - area.left)*canvas.width/area.width
+      const y = (rect.bottom + 18 - area.top)*canvas.height/area.height
+      return x>0 && x<canvas.width && y>0 && y<canvas.height &&
+        canvas.getContext('2d').getImageData(x,y,1,1).data[3] === 0
+    })
+  })
+  assert.ok(clearCenters, '네 부지의 중심에서 피해 효과가 겹치면 안 됨')
   await page.click('[aria-label="피해 흔적"]')
   assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'false')
   assert.equal(await page.locator('.impact-canvas').count(),0)
@@ -221,6 +239,12 @@ try {
   await page.close()
 
   const phone = await open(390,true)
+  const buffers = await phone.evaluate(() => {
+    const map = document.querySelector('.maplibregl-canvas')
+    return [window.devicePixelRatio, map.width / map.clientWidth]
+  })
+  assert.equal(buffers[0], 2)
+  assert.ok(buffers[1] > 0 && buffers[1] <= 1.51, '고밀도 화면의 지도 버퍼 크기')
   const session = await phone.context().newCDPSession(phone)
   const touch = (type,points) => session.send('Input.dispatchTouchEvent',{
     type,touchPoints:points.map(([x,y],i)=>({x,y,id:i+1})),

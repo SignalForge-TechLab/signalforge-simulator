@@ -58,6 +58,9 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
     flags[3] ? '태양광 ' + kw(solarUsed) + ' kW' : '',
   ]
   const svg = useRef<SVGSVGElement>(null)
+  // kW 숫자만 변할 때는 React가 텍스트만 바꾼다. 보조 표식의 개수·폭이나
+  // 카메라가 바뀔 때만 SVG 좌표를 다시 구한다.
+  const visibleTags = tags.map(Boolean).join(',')
   useLayoutEffect(() => {
     const layer = svg.current!
     const wires = layer.querySelectorAll<SVGGElement>('.wire')
@@ -135,7 +138,7 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
     const observer = new ResizeObserver(sync)
     observer.observe(layer)
     return () => { observer.disconnect(); map?.off('move', sync) }
-  }, [map, power, gridOn])
+  }, [map, visibleTags, gridOn])
 
   return <svg ref={svg} className="power-lines" aria-hidden="true">
     <defs>

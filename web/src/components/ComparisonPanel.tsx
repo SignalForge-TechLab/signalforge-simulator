@@ -33,7 +33,7 @@ function Result({ run, initial, capacity, onSeek }: ResultProps) {
         <div className="fuel" data-empty={run.fuel <= 1e-6}>
           <div className="meter-title"><b>연료</b><span>{Math.round(fuelPct)}%</span></div>
           <strong title={two.format(run.fuel) + ' L'}>{kw(run.fuel)} <small>L</small></strong>
-          <div className="track" aria-hidden="true"><div style={{ width: fuelPct + '%' }} /></div>
+          <div className="track" aria-hidden="true"><div style={{ transform: 'scaleX(' + fuelPct / 100 + ')' }} /></div>
         </div>
         <div className="storage">
           <div className="meter-title"><b>ESS</b>
@@ -42,7 +42,7 @@ function Result({ run, initial, capacity, onSeek }: ResultProps) {
           <strong title={noESS ? 'ESS 미사용' : ess(run, run.soc) + ' / ' + capacity + ' kWh'}>
             {noESS ? '없음' : <>{kw(run.soc)} <small>kWh</small></>}
           </strong>
-          <div className="track" aria-hidden="true"><div style={{ width: socPct + '%' }} /></div>
+          <div className="track" aria-hidden="true"><div style={{ transform: 'scaleX(' + socPct / 100 + ')' }} /></div>
         </div>
       </div>
       <dl>

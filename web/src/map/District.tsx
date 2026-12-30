@@ -88,6 +88,8 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
         minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
+        // 고해상도 화면에서도 3D 지도와 MSAA 버퍼 크기를 제한한다.
+        pixelRatio: Math.min(window.devicePixelRatio, 1.5),
         canvasContextAttributes: { antialias: true },
         dragPan: true, scrollZoom: true, touchZoomRotate: true, touchPitch: false,
         transformCameraUpdate: ({ center, zoom }) => ({
@@ -151,6 +153,10 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
     }
   }, [])
 
+  useEffect(() => {
+    if (phase === 'ready' && mapRef.current) alignPins(mapRef.current, pins.current)
+  }, [phase])
+
   // 한 모의 시간의 길이만큼 이전 지도를 겹쳐 새벽·노을의 중간 밝기를 이어 준다.
   // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
   const painted = useRef({ theme, daylight, gridOn, state: power.state })
@@ -166,13 +172,13 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
     }
     const fade = () => {
       const canvas = map.getCanvas()
-      cover.width = canvas.width
-      cover.height = canvas.height
-      cover.getContext('2d')?.drawImage(canvas, 0, 0)
+      const w = canvas.clientWidth, h = canvas.clientHeight
+      if (cover.width !== w) cover.width = w
+      if (cover.height !== h) cover.height = h
+      if (w && h) cover.getContext('2d')?.drawImage(canvas, 0, 0, w, h)
       apply()
       cover.animate([{opacity: 1}, {opacity: 0}], {duration: frameMs, easing: 'linear'})
     }
-    alignPins(map, pins.current)
     if (last.theme === theme && last.daylight === daylight && last.gridOn === gridOn && last.state === state) return
     cover.getAnimations().forEach(a => a.cancel())
     if (last.state !== state || last.gridOn !== gridOn || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
@@ -275,7 +281,7 @@ function camera(element: HTMLElement, panel: HTMLElement) {
 function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
   const rect = map.getContainer()
   const left = map.getPadding().left ?? 0
-  const width = rect.clientWidth
+  const width = rect.clientWidth, height = rect.clientHeight
   rect.dataset.zoom = map.getZoom().toFixed(4)
   rect.dataset.center = map.getCenter().toArray().map(v => v.toFixed(7)).join(',')
   const small = width - left < 720
@@ -284,14 +290,13 @@ function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
     const pin = pins[id]
     if (!pin) continue
     const { x, y } = map.project(lngLat(sites[id].center))
-    pin.hidden = x < left || x > width || y < 0 || y > rect.clientHeight
+    pin.hidden = x < left || x > width || y < 0 || y > height
     if (pin.hidden) continue
     // 근접한 표식은 수요 숫자를 먼저 줄이고, 이름까지 겹치는 경우에만 아이콘으로 표시한다.
     const near = (gap: number) => drawn.some(p => Math.abs(p.x - x) < gap && Math.abs(p.y - y) < (small ? 37 : 43))
     pin.classList.toggle('brief', near(small ? 143 : 178))
     pin.classList.toggle('compact', near(small ? 96 : 120))
-    pin.style.left = x + 'px'
-    pin.style.top = y + 'px'
+    pin.style.translate = x + 'px ' + y + 'px'
     drawn.push({ x, y })
   }
 }
