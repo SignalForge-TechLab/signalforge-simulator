@@ -3,11 +3,7 @@
   --wire: #0084a5; --lit: #007352; --light: #56f5ff;
   --shine: #0e9fbc; --wire-edge: #c4f9f9; --bead: #fff;
 }
-.district[data-lighting=night] {
-  --wire: #88fcff; --shine: #06cdd7; --wire-edge: #097380;
-}
-.district[data-skin=neon] { --wire: #047fff; --shine: #008aff; --wire-edge: #adebff; }
-.district[data-skin=neon][data-lighting=night] { --wire: #9deaff; --shine: #008fff; --wire-edge: #0952c0; }
+.district[data-skin=neon] { --wire: #9deaff; --shine: #008fff; --wire-edge: #0952c0; }
 .district[data-lighting=twilight] { --wire: #b5f8ff; --wire-edge: #006798; }
 .district[data-supply=partial] {
   --wire: #ffd590; --wire-edge: #b24e09; --shine: #ff9000; --light: #ffc061; --lit: #a05100;
@@ -56,6 +52,10 @@
   font-size: 13px; font-weight: 650; border-radius: 12px; box-shadow: var(--depth);
   white-space: nowrap; pointer-events: auto;
 }
+.map-options { align-self: stretch; }
+.map-style { padding: 0 8px 0 2px; color: #007352; }
+[data-skin=neon] .map-style { color: #395ac9; }
+[data-skin=blend] .map-style { color: #af4f13; }
 .map-controls [role=group] { display: flex; gap: 2px; }
 .map-controls button {
   height: 31px; border: 0; padding: 0 10px; color: var(--muted);
@@ -69,10 +69,8 @@
 .map-mode strong { border-left: 1px solid var(--rule); padding: 0 8px 0 12px; display: flex; align-items: center; gap: 6px; color: var(--lit); }
 .map-mode i { background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
 .map-notice { position:absolute; right:12px; bottom:12px; color:#fff; background: #193349dc; font-size:11px; padding:5px 9px; border-radius:6px; }
-.static[data-lighting=night] .markers::before { filter: brightness(.44) saturate(.68); }
 .static[data-lighting=twilight] .markers::before { filter: brightness(.74); }
-.static[data-skin=neon] .markers::before { filter: grayscale(.7) sepia(.2) hue-rotate(173deg) saturate(1.4) brightness(.8); }
-.static[data-skin=neon][data-lighting=night] .markers::before { filter: grayscale(.7) sepia(.3) hue-rotate(173deg) saturate(2) brightness(.38); }
+.static[data-skin=neon] .markers::before { filter: grayscale(.7) sepia(.3) hue-rotate(173deg) saturate(2) brightness(.38); }
 @media (min-width:851px) and (max-width:1050px), (max-width: 610px) {
   .map-controls { gap: 6px; top: 10px; }
   .map-options,.map-mode { gap: 4px; padding: 4px; font-size: 11px; border-radius: 9px; }

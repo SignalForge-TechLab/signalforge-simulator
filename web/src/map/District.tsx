@@ -7,28 +7,29 @@ import type { HourView } from '../simulation/selectors'
 import { EnergyMix } from './EnergyMix'
 import { SiteDetail } from './SiteDetail'
 import { boundCenter, framing, navigation } from './camera'
-import { isSite, lngLat, siteIds, sites, type SiteId, type Theme } from './sites'
+import { isSite, lngLat, siteIds, sites, type SiteId } from './sites'
 import { mapStyle, outline, setPalette } from './style'
 import { PowerLines } from './PowerLines'
 import { MapControls } from './MapControls'
-import { mapSupply, type Skin } from './power'
+import { mapClock, mapSupply, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
-type Props = { data: Scenario; view: HourView; theme: Theme; onSeek: (hour: number) => void }
+type Props = { data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ data, view, theme, onSeek }: Props) {
+export function District({ data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
   const pins = useRef<Partial<Record<SiteId, HTMLButtonElement>>>({})
   const [selected, select] = useState<SiteId | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'static'>('loading')
-  const [skin, setSkin] = useState<Skin>('campus')
+  const clock = mapClock(view.elapsed, lighting)
+  const { theme, skin } = clock
   const [side, setSide] = useState<'left' | 'right'>('right')
   const power = mapSupply(view[side].flow)
   const previous = useRef<HTMLCanvasElement>(null)
@@ -57,7 +58,7 @@ export function District({ data, view, theme, onSeek }: Props) {
       homeView.current = initial
       let bounds = navigation(element.clientWidth, element.clientHeight, initial)
       const instance = new MapLibre({
-        container: element, style: mapStyle(theme, skin, power.state), center: initial.center,
+        container: element, style: mapStyle(theme, power.state), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
         minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
@@ -126,7 +127,7 @@ export function District({ data, view, theme, onSeek }: Props) {
 
   // 새 색상이 준비되기 전 프레임을 0.26초간 겹쳐서 중간색 전환을 부드럽게 한다.
   // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
-  const painted = useRef({ theme, skin, state: power.state })
+  const painted = useRef({ theme, state: power.state })
   useEffect(() => {
     const map = mapRef.current
     if (phase !== 'ready' || !map) return
@@ -134,8 +135,8 @@ export function District({ data, view, theme, onSeek }: Props) {
     const last = painted.current
     const cover = previous.current!
     const apply = () => {
-      painted.current = { theme, skin, state }
-      setPalette(map, theme, skin, state)
+      painted.current = { theme, state }
+      setPalette(map, theme, state)
     }
     const fade = () => {
       const canvas = map.getCanvas()
@@ -146,12 +147,12 @@ export function District({ data, view, theme, onSeek }: Props) {
       cover.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out'})
     }
     alignPins(map, pins.current)
-    if (last.theme === theme && last.skin === skin && last.state === state) return
+    if (last.theme === theme && last.state === state) return
     cover.getAnimations().forEach(a => a.cancel())
     if (last.state !== state || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
     else { map.once('render', fade); map.triggerRepaint() }
     return () => { map.off('render', fade) }
-  }, [phase, theme, skin, power.state])
+  }, [phase, theme, power.state])
   useEffect(() => {
     if (phase === 'ready' && mapRef.current) outline(mapRef.current, selected)
   }, [phase, selected])
@@ -219,7 +220,7 @@ export function District({ data, view, theme, onSeek }: Props) {
           ))}
         </div>}
         {!selected && phase !== 'loading' && <EnergyMix view={view} open={() => select('energy')} />}
-        <MapControls view={view} theme={theme} skin={skin} chooseSkin={setSkin} side={side} chooseSide={setSide} />
+        <MapControls view={view} clock={clock} side={side} chooseSide={setSide} />
         {phase !== 'ready' && <span className="map-notice">{phase === 'loading' ? '지도 준비 중' : '정적 지도'}</span>}
       </section>
       {selected && <SiteDetail onSeek={onSeek} data={data} view={view} id={selected} close={close} />}

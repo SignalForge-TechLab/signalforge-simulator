@@ -2,20 +2,35 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { mapClock, mapSupply } from '../src/map/power.ts'
+import { tone } from '../src/map/palette.ts'
 import { framing, navigation, boundCenter } from '../src/map/camera.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 import { tolerance } from '../src/simulation/comparison.ts'
 
 const cases = JSON.parse(readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url))).cases
 
-test('0시부터 종료까지 자동 밝기 경계와 고정 모드가 경과 시간만 따른다', () => {
+test('자동 스타일은 매일 같은 시각에 전환하고 수동 고정은 실험 시계를 바꾸지 않는다', () => {
   for (let t = 0; t <= 168; t++) {
     const h = t % 24
-    assert.equal(mapClock(t, 'auto').theme, [6,18].includes(h) ? 'twilight' : h > 6 && h < 18 ? 'day' : 'night')
-    for (const mode of ['day','night']) assert.equal(mapClock(t, mode).theme, mode)
+    const clock = mapClock(t, 'auto')
+    const expected = [6, 18].includes(h) ? ['twilight', 'blend']
+      : h > 6 && h < 18 ? ['day', 'campus'] : ['night', 'neon']
+    assert.deepEqual([clock.theme, clock.skin], expected, t + '시간')
+    for (const [mode, skin] of [['day', 'campus'], ['night', 'neon']]) {
+      const fixed = mapClock(t, mode)
+      assert.deepEqual([fixed.theme, fixed.skin, fixed.hour, fixed.label], [mode, skin, h, clock.label])
+    }
   }
   assert.equal(mapClock(24, 'auto').label, '00:00')
   assert.equal(mapClock(44, 'auto').label, '20:00')
+})
+
+test('새벽과 노을은 주간 캠퍼스 지면과 야간 네온 지면의 중간색을 쓴다', () => {
+  const groundAt = t => tone('ground', mapClock(t, 'auto').theme)
+  assert.equal(groundAt(36), '#e0e6df')
+  assert.equal(groundAt(44), '#0a1024')
+  assert.equal(groundAt(30), 'rgb(117,123,130)')
+  assert.equal(groundAt(42), groundAt(30))
 })
 
 test('동일 시각 A의 공급 중단과 B1의 정상 공급, 부분 공급과 회복을 구분한다', () => {

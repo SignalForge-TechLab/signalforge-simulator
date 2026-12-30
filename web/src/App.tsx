@@ -10,8 +10,7 @@ import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
 import { Trends } from './components/Trends'
 import { Header } from './components/Header'
-import { mapClock, type Lighting } from './map/power'
-import type { Theme } from './map/sites'
+import type { Lighting } from './map/power'
 import { District } from './map/District'
 
 type Status =
@@ -19,9 +18,9 @@ type Status =
   | { phase: 'failed'; reason: string }
   | { phase: 'ready'; data: Comparison }
 
-type ScreenProps = { data: Scenario; view: HourView; theme: Theme; current: Player; dispatch: Dispatch<Action> }
+type ScreenProps = { data: Scenario; view: HourView; lighting: Lighting; current: Player; dispatch: Dispatch<Action> }
 
-function Screen({ data, view, theme, current, dispatch }: ScreenProps) {
+function Screen({ data, view, lighting, current, dispatch }: ScreenProps) {
   // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
   usePlayback(current, dispatch)
   const { id } = current
@@ -29,7 +28,7 @@ function Screen({ data, view, theme, current, dispatch }: ScreenProps) {
   return (
     <>
       <div className="scene">
-        <District onSeek={seek} data={data} view={view} theme={theme} />
+        <District onSeek={seek} data={data} view={view} lighting={lighting} />
         <ComparisonPanel id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>
       <Timeline current={current} data={data} dispatch={dispatch} />
@@ -40,7 +39,6 @@ function Screen({ data, view, theme, current, dispatch }: ScreenProps) {
 export default function App() {
   const [current, dispatch] = useReducer(playback, initialPlayer)
   const [lighting, setLighting] = useState<Lighting>('auto')
-  const { theme } = mapClock(current.elapsed, lighting)
   const [status, setStatus] = useState<Status>({ phase: 'loading' })
   const [displayKey, setDisplayKey] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -74,7 +72,7 @@ export default function App() {
         {data && view && <Trends id={current.id} data={data} view={view}
           onSeek={elapsed => dispatch({ type: 'time', elapsed })} />}
       </Header>
-      {data && view ? <Screen key={displayKey} view={view} data={data} theme={theme}
+      {data && view ? <Screen key={displayKey} view={view} data={data} lighting={lighting}
         current={current} dispatch={dispatch} /> :
         <div className="notice">
           {status.phase !== 'failed' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :

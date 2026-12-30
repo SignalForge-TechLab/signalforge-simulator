@@ -2,7 +2,7 @@ import type { Map, StyleSpecification, ExpressionSpecification } from 'maplibre-
 import { makeDistrict } from './geometry.ts'
 import { paints, tone, type Paint } from './palette.ts'
 import type { SiteId, Theme } from './sites.ts'
-import type { Skin, Supply } from './power.ts'
+import type { Supply } from './power.ts'
 
 const light = (theme: Theme): StyleSpecification['light'] => ({
   anchor: 'map', position: [1.4, 224, 45], intensity: theme === 'day' ? .29 : .22,
@@ -10,22 +10,21 @@ const light = (theme: Theme): StyleSpecification['light'] => ({
 })
 
 // 한 번 만든 지오메트리에 재질만 적용한다. 시설의 조명 상태와 주변 건물의 시각을 분리한다.
-function colors(theme: Theme, skin: Skin, supply: Supply) {
-  const digital = skin === 'neon'
-  const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme, digital)]))
+function colors(theme: Theme, supply: Supply) {
+  const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme)]))
   const {ground, ...surfaces} = palette
   const land: ExpressionSpecification = [
     'match', ['get','paint'], 'ground', ground!, ...Object.entries(surfaces).flat(), '#273752',
   ]
-  const night = theme !== 'day'
-  const glow = supply === 'full' ? night ? '#ffdb88' : digital ? '#95e5ff' : '#7ad9ed'
-    : supply === 'partial' ? '#ffa744' : night ? '#142434' : '#4e687c'
-  const edge = supply === 'full' ? digital ? '#59edff' : night ? '#ffdfaa' : '#f6ffff'
+  const lowLight = theme !== 'day'
+  const glow = supply === 'full' ? lowLight ? '#ffdb88' : '#7ad9ed'
+    : supply === 'partial' ? '#ffa744' : lowLight ? '#142434' : '#4e687c'
+  const edge = supply === 'full' ? theme === 'night' ? '#59edff' : lowLight ? '#ffdfaa' : '#f6ffff'
     : supply === 'partial' ? '#f7a851' : palette.rim!
-  const dim = (supply === 'off' || supply === 'idle') && night
+  const dim = (supply === 'off' || supply === 'idle') && lowLight
   const solid: ExpressionSpecification = ['case', ['has','site'],
     ['match', ['get','paint'], ['panes','glass','warm'], glow, 'rim', edge,
-      'cell', supply === 'full' ? (digital ? '#66d5ff' : '#64add9') : '#364565',
+      'cell', supply === 'full' ? (theme === 'night' ? '#66d5ff' : '#64add9') : '#364565',
       ['roof','greenRoof','blueRoof','trim'], dim ? '#344356' : land,
       'panel', dim ? '#101d31' : land, land],
     // 주변 건물이 주 시설보다 밝아지지 않도록 조절한다.
@@ -33,8 +32,8 @@ function colors(theme: Theme, skin: Skin, supply: Supply) {
   return { ground: ground!, land, solid }
 }
 
-export function mapStyle(theme: Theme, skin: Skin = 'campus', supply: Supply = 'full'): StyleSpecification {
-  const ink = colors(theme, skin, supply)
+export function mapStyle(theme: Theme, supply: Supply = 'full'): StyleSpecification {
+  const ink = colors(theme, supply)
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
@@ -62,8 +61,8 @@ export function mapStyle(theme: Theme, skin: Skin = 'campus', supply: Supply = '
   }
 }
 
-export function setPalette(map: Map, theme: Theme, skin: Skin = 'campus', supply: Supply = 'full') {
-  const ink = colors(theme, skin, supply)
+export function setPalette(map: Map, theme: Theme, supply: Supply = 'full') {
+  const ink = colors(theme, supply)
   map.setPaintProperty('base', 'background-color', ink.ground)
   for (const id of ['land', 'shadow', 'sites']) map.setPaintProperty(id, 'fill-color', ink.land)
   map.setPaintProperty('outline', 'line-color', ink.land)
