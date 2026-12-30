@@ -1,0 +1,154 @@
+.district {
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
+  --edge: calc(var(--panel) + var(--gutter) * 2);
+  --depth: 0 5px 18px #122a4133, 0 1px 3px #16293820;
+}
+.map-viewport, .markers { position: absolute; inset: 0; }
+.markers { pointer-events: none; z-index: 1; }
+.pin, .caption, .tools, .site-detail {
+  position: absolute; background: var(--paper); border-radius: 11px; box-shadow: var(--depth);
+}
+.pin {
+  white-space: nowrap; align-items: center; gap: 7px; pointer-events: auto;
+  border: 0; padding: 6px 12px 6px 6px; font-size: 14px; height: 39px;
+  transform: translate(-50%, calc(-100% - 18px));
+}
+.pin[hidden] { display: none; }
+.pin span { color: var(--muted); font-size: 13px; font-weight: 650; }
+.pin i, .site-detail i {
+  display: grid; place-items: center; width: 26px; height: 26px;
+  border-radius: 7px; background: var(--pin); color: white;
+}
+.pin::before, .pin::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); }
+.pin::before { top: 100%; height: 18px; width: 2px; background: var(--paper); }
+.pin::after { top: calc(100% + 12px); width: 9px; height: 9px; background: var(--pin); border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 4px #132c443c; }
+.military { --pin: #21845d; }
+.hospital { --pin: #e3614d; }
+.high_school { --pin: #367bc0; }
+.energy { --pin: #ce7506; }
+.pin[aria-pressed=true], .pin:hover, .pin:focus-visible { z-index: 1; box-shadow: 0 0 0 2px var(--pin), var(--depth); }
+.pin[aria-pressed=true]::after { box-shadow: 0 0 0 6px color-mix(in srgb, var(--pin) 32%, transparent); }
+.pin.compact:not(:hover):not(:focus-visible) :is(b, span) { position: absolute; clip-path: inset(50%); }
+.pin.compact:not(:hover):not(:focus-visible) { padding-right: 6px; }
+.caption {
+  left: var(--edge); bottom: var(--gutter); font-size: 13px; font-weight: 600; gap: 5px; padding: 8px 12px;
+  color: var(--muted); pointer-events: none;
+}
+.tools { z-index: 2; top: var(--gutter); right: var(--gutter); }
+.tools button {
+  width: 41px; height: 41px; padding: 0; border: 0; justify-content: center;
+  border-radius: 0; font-size: 13px; font-weight: 750;
+}
+.tools button:first-child { border-radius: 11px 11px 0 0; }
+.tools button:last-child { border-radius: 0 0 11px 11px; }
+.tools button + button { border-top: 1px solid var(--rule); }
+[data-theme=night] .pin { background: #18293e; box-shadow: inset 0 0 0 1px #48617d, var(--depth); }
+[data-theme=night] .pin[aria-pressed=true], [data-theme=night] .pin:hover { box-shadow: 0 0 0 2px var(--pin), var(--depth); }
+[data-theme=night] .pin::before { background: #d0e3f1; }
+[data-theme=night] .pin::after { box-shadow: 0 0 12px 3px var(--pin); }
+.site-detail {
+  z-index: 2; box-shadow: 0 5px 18px #122a4133;
+  right: var(--gutter); bottom: var(--gutter); width: 285px; padding: 14px 18px 16px; border-radius: 16px;
+  font-size: 13px; line-height: 1.45;
+}
+.site-detail .line button { width: 36px; height: 36px; margin-right: -7px; justify-content: center; padding: 0; border: 0; }
+.site-detail p, .site-detail .scale { font-size: 12px; color: var(--muted); }
+.site-detail p:last-child { border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 11px; }
+.site-detail :is(dt, dd) { font-size: 13px; }
+.site-detail .current-value { margin: 12px 0 5px; }
+.current-value strong { font-size: 18px; }
+.profile { display: flex; align-items: flex-end; height: 41px; margin: 14px 0 5px; }
+.profile button { flex: 1; min-width: 0; background: transparent; height: 100%; border: 0; padding: 0 1px; align-items: flex-end; }
+.profile button:focus-visible { z-index: 1; }
+.profile span { flex: 1; background: var(--pin); opacity: .34; border-radius: 2px 2px 0 0; }
+.profile button:is(:hover,[aria-pressed=true]) span { opacity: 1; }
+[data-theme=night] .profile span { background: #99d1ff; }
+[data-theme=night] .profile button[aria-pressed=true] span { background: #ffab74; }
+
+/* WebGL이 차단된 환경에서도 시설을 선택하고 같은 계산 결과를 읽을 수 있다. */
+.static { container-type: size; }
+.static .markers {
+  inset: 50% auto auto calc(50% + var(--edge) / 2); width: min(calc(100cqw - var(--edge)), 150cqh);
+  aspect-ratio: 1.5; transform: translate(-50%, -50%);
+}
+.static .markers::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 318.84%; aspect-ratio: 2200/1280;
+  transform: translate(-50%, -50%); background: url('./district.webp') center / cover;
+}
+[data-theme=night] .static .markers::before { filter: brightness(.48) saturate(.7); }
+.static .military { left: 40%; top: 18%; }
+.static .hospital { left: 78%; top: 28%; }
+.static .high_school { left: 27%; top: 50%; }
+.static .energy { left: 56%; top: 70%; }
+
+@media (max-width: 1080px) {
+  .pin { font-size: 12px; gap: 5px; padding: 5px 8px 5px 5px; height: 34px; }
+  .pin i { width: 22px; height: 22px; }
+  .pin span { font-size: 12px; }
+  .tools { top: 12px; right: 12px; }
+  .tools button { width: 36px; height: 36px; }
+}
+@media (max-width: 850px) {
+  .district { --edge: 0px; position: relative; inset: auto; flex: 1 0 clamp(305px, 65vw, 425px); }
+  .caption { font-size: 11px; padding: 4px 8px; }
+}
+@media (max-width: 540px) {
+  .pin { font-size: 11px; padding: 4px 7px 4px 4px; border-radius: 8px; gap: 4px; height: 32px; }
+  .pin i { width: 19px; height: 19px; border-radius: 5px; }
+  .pin svg { width: 13px; }
+  .pin span { font-size: 10px; }
+  .pin::before { height: 11px; }
+  .pin::after { top: calc(100% + 6px); width: 7px; height: 7px; }
+  .pin { transform: translate(-50%, calc(-100% - 10px)); }
+  .tools { top: 9px; right: 8px; }
+  .tools button { width: 33px; height: 36px; }
+}
+@media (min-width: 851px) {
+  .site-detail.energy { left: calc(var(--panel) + var(--gutter) * 2); right: auto; }
+  .scene:has(.site-detail.energy) .caption { visibility: hidden; }
+}
+@media (min-width: 851px) and (max-width: 1320px), (min-width: 851px) and (max-height: 820px) {
+  .site-detail { padding: 8px 14px 10px; width: 257px; }
+  .site-detail .current-value { margin: 5px 0 2px; }
+  .site-detail p:last-child { margin-top: 5px; padding-top: 5px; }
+  .profile { height: 26px; margin: 7px 0 2px; }
+}
+@media (max-width: 850px) {
+  .site-detail {
+    position: relative; inset: auto; width: 100%; max-width: none; padding: 10px 18px 14px;
+    border-radius: 14px 14px 0 0; margin-top: -7px; border-bottom: 1px solid var(--rule); box-shadow: none;
+  }
+  .site-detail + aside { margin-top: 0; border-radius: 0; box-shadow: none; }
+  .site-detail p:last-child { border: 0; padding-top: 0; }
+  .site-detail .current-value { margin-top: 5px; }
+  .profile { height: 32px; }
+}
+@media (max-width: 385px) {
+  .static .pin i { display: none; }
+  .static .military { left: 34%; }
+}
+
+.mix {
+  position: absolute; bottom: var(--gutter); left: var(--edge); box-shadow: var(--depth);
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 18px;
+  padding: 12px 15px; height: auto; border: 0; font-size: 12px; border-radius: 14px;
+}
+.mix-title, .mix-legend, .mix-legend span, .mix-line, .mix-bar { display: flex; align-items: center; }
+.mix-title { gap: 5px; font-weight: 750; }
+.mix-legend { gap: 9px; color: var(--muted); margin-left: auto; font-size: 11px; }
+.mix-legend i { width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+.mix-line { grid-column: 1 / -1; }
+.mix-line b { width: 26px; text-align: left; }
+.mix-line b:last-child { width: 58px; text-align: right; }
+.mix-bar { flex: 1; border-radius: 5px; overflow: hidden; }
+.mix-bar span { height: 8px; }
+.district .caption { left: var(--edge); bottom: auto; top: var(--gutter); }
+@media(max-width: 940px) {
+  .mix { gap: 4px 9px; padding: 10px; }
+  .mix-legend { gap: 5px; }
+}
+@media(max-width: 850px) {
+  .district .caption { left: 7px; top: 5px; }
+  .mix { left: 9px; bottom: 9px; gap: 0; border-radius: 9px; padding: 6px 9px; font-size: 11px; }
+  .mix-legend, .mix-line { display: none; }
+}

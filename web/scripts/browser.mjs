@@ -1,0 +1,262 @@
+// 실제 Chrome에서 사용자의 조작을 재현한다. 기본 대상은 file:// 단일 파일이다.
+import { chromium } from 'playwright-core'
+import { readFile, mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+
+const target = process.env.DEMO_URL ?? pathToFileURL(resolve('dist-offline/SignalForge.html')).href
+const offline = target.startsWith('file:')
+const { cases } = JSON.parse(await readFile('public/data/comparison.v2.json', 'utf8'))
+const format = n => n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const captures = process.env.SCREENSHOT_DIR
+if (captures) await mkdir(captures, { recursive: true })
+const browser = await chromium.launch({
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
+
+try {
+  const context = await browser.newContext({ offline, viewport: { width: 1440, height: 900 } })
+  const errors = []
+  context.on('request', req => {
+    if (offline && /^https?:/.test(req.url())) errors.push('외부 연결 ' + req.url().slice(0, 120))
+  })
+  context.on('page', p => p.on('pageerror', e => errors.push(e.message.slice(0, 150))))
+  context.setDefaultTimeout(12000)
+  const page = await context.newPage()
+  const seek = t => page.locator('#elapsed').fill(String(t))
+  const time = async () => Number(await page.inputValue('#elapsed'))
+  const setCase = id => page.selectOption('.scenario select', id)
+  const shot = async name => {
+    if (!captures) return
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: resolve(captures, name + '.png'), fullPage: true })
+  }
+  await page.goto(target)
+  await page.waitForSelector('.district.ready')
+  await page.waitForSelector('.pin.hospital')
+  assert.equal(await time(), 24)
+  assert.deepEqual(await page.locator('.mix-line b:last-child').allTextContents(), ['0%', '100%'])
+  await shot('day')
+  const canvas = await page.locator('.maplibregl-canvas').elementHandle()
+  await page.click('[aria-label="입체와 평면 전환"]')
+  await page.waitForFunction(() => document.querySelector('[aria-label="입체와 평면 전환"]').innerText === '3D')
+  await page.click('.theme')
+  assert.ok(await canvas.evaluate(node => node === document.querySelector('.maplibregl-canvas')))
+  assert.equal(await time(), 24)
+  await page.click('.theme')
+  await page.click('[aria-label="처음 위치로"]')
+  await page.waitForFunction(() => document.querySelector('[aria-label="입체와 평면 전환"]').innerText === '2D')
+  await page.click('.B1 .shortage')
+  assert.equal(await time(), 48)
+  assert.equal(await page.innerText('.B1 .status'), '공급 부족')
+  await seek(58)
+  assert.equal(await page.innerText('.B1 .status'), '정상 공급')
+  assert.equal(await page.innerText('.B1 .fuel strong'), '0.00 L')
+  await page.click('.jump')
+  await page.click('.gain')
+  assert.match(await page.innerText('.summary'), /48\.9시간/)
+  assert.match(await page.innerText('.solar-note'), /대표일.*매일 반복/)
+  assert.doesNotMatch(await page.innerText('.solar-note'), /73\.2%/)
+  await page.keyboard.press('Escape')
+  console.log('첫 부족과 공급 회복, 기간 결과 확인')
+
+  // 15가지 조합의 양 끝과 24시간에서 화면을 JSON 원래 행과 독립적으로 대조한다.
+  let count = 0
+  for (const [id, data] of Object.entries(cases)) {
+    await setCase(id)
+    if (count > 0) {
+      assert.equal(await time(), 0)
+      assert.deepEqual(await page.locator('.result .mode').allTextContents(),
+        data.hours === data.outage_hours ? ['A', 'B1'] : ['B1', 'B2'])
+    }
+    for (const [i, pair] of [['A', 'B1'], ['A', 'B2'], ['B1', 'B2']].entries()) {
+      const before = await time()
+      await page.locator('.pairs button').nth(i).click()
+      assert.equal(await time(), before)
+      for (const t of [0, 24, data.hours]) {
+        await seek(t)
+        const index = Math.min(t, data.hours - 1)
+        const actual = await page.locator('.result').evaluateAll(items => items.map(el => [
+          el.querySelector('.mode').textContent, el.querySelector('.fuel strong').textContent,
+          el.querySelector('dd').textContent, el.querySelector('.status').textContent,
+        ]))
+        assert.deepEqual(actual, pair.map(mode => {
+          const series = data.conditions[mode].series
+          const flow = series[index]
+          return [mode, format(t ? series[t - 1].fuel_left_l : data.initial_fuel_l) + ' L',
+            format(flow.unserved_kwh) + ' kWh', flow.unserved_kwh > 1e-6 ? '공급 부족' : '정상 공급']
+        }), id + ' ' + pair.join('/') + ' ' + t)
+        assert.equal(await page.innerText('.interval b'), index + '~' + (index + 1) + '시간')
+        count++
+      }
+    }
+  }
+  assert.equal(count, 45)
+  console.log('화면 45개 상태 · 운전 조건별 90건 일치')
+  await setCase('CONT168_FIRST72')
+  assert.match(await page.innerText('.gain'), /5,581\.24/)
+  await seek(71)
+  await page.selectOption('.speed select', '8')
+  await page.click('.play')
+  await page.waitForSelector('[aria-label="처음부터 다시 재생"]')
+  assert.equal(await time(), 72)
+  await page.click('.play')
+  await page.waitForFunction(() => +document.querySelector('#elapsed').value >= 1)
+  await page.click('.about')
+  const assumption = await page.innerText('dialog[aria-labelledby="info-title"]')
+  assert.match(assumption, /전남 영암.*2017년 8월 9일.*시간별 출력을 매일 반복/)
+  const paused = await time()
+  await page.waitForTimeout(350)
+  assert.equal(await time(), paused)
+  assert.ok(paused < 72)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => document.activeElement.blur())
+  await page.keyboard.press('Space')
+  await page.waitForSelector('.play[aria-label="일시정지"]')
+  await setCase('MAR2026')
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
+  assert.match(await page.innerText('.gain'), /2,002\.07/)
+  await page.click('.play')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForSelector('.play[aria-label="재생"]')
+  await seek(0)
+  await page.click('.next-grid')
+  const first = cases.MAR2026.timeline.find(row => row.grid_on !== cases.MAR2026.timeline[0].grid_on)
+  assert.equal(await time(), first.hour)
+  await page.click('.jump')
+  await page.click('.theme')
+  assert.equal(await time(), 24)
+  assert.equal(await page.innerText('.badge'), '외부망 복전')
+  await shot('night')
+  await page.click('.mix')
+  assert.match(await page.innerText('.site-detail'), /800\.00/)
+  await shot('energy')
+  await page.click('[aria-label="시설 상세 닫기"]')
+  await page.click('.gain')
+  assert.match(await page.innerText('.summary'), /10,972\.04/)
+  assert.match(await page.innerText('.summary'), /1,600\.00/)
+  assert.match(await page.innerText('.summary'), /1,599\.12/)
+  assert.match(await page.innerText('.solar-note'), /별도 실험.*하위 10%.*나흘.*B1.*100%에서 73\.2%/)
+  await shot('solar')
+  await page.keyboard.press('Escape')
+  await page.locator('.pairs button').nth(1).click()
+  await page.click('.gain')
+  assert.doesNotMatch(await page.innerText('.solar-note'), /73\.2%/)
+  await page.keyboard.press('Escape')
+  await page.locator('.pairs button').nth(2).click()
+  console.log('재생, 종료, 복전, 외부 충전, ESS와 태양광 가정 검증')
+  for (const site of ['military', 'hospital', 'high_school']) {
+    await page.click('.pin.' + site)
+    assert.equal(await page.locator('.profile button').count(), 24)
+    await page.locator('.profile button').nth(11).click()
+    assert.equal(await time(), 35)
+    const kw = cases.MAR2026.timeline[35].facilities_kw[site]
+    assert.equal(await page.innerText('.current-value strong'), kw.toFixed(2) + ' kW')
+    if (site === 'hospital') await shot('hospital')
+    await page.click('[aria-label="시설 상세 닫기"]')
+  }
+  await page.click('.jump')
+  await page.click('.trend-open')
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
+  await page.locator('.metric-buttons button').nth(3).click()
+  assert.match(await page.innerText('.trend-values'), /800.00/)
+  await page.locator('.plot input').fill('96')
+  assert.match(await page.innerText('.plot-heading'), /95~96h/)
+  assert.match(await page.innerText('.trend-values'), /800.00/)
+  await page.locator('.metric-buttons button').nth(1).click()
+  assert.match(await page.innerText('.trend-values'), /1,599.12/)
+  await page.locator('.plot input').fill('34')
+  await shot('trends-night')
+  await page.keyboard.press('Escape')
+  assert.equal(await time(), 34)
+  await page.click('.jump')
+  for (const [width, height] of [[1280, 720], [1024, 768], [851, 720], [768, 1024], [390, 844], [320, 700]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(150)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    assert.equal(overflow, 0, width + 'px 페이지 가로 넘침')
+    for (const selector of ['.play', '.jump', '.theme', '.pairs', '.gain', '.mix', '.trend-open']) {
+      const rect = await page.locator(selector).boundingBox()
+      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1, width + 'px ' + selector)
+    }
+    if (width === 390) {
+      await page.click('.gain')
+      await page.locator('.solar-note').scrollIntoViewIfNeeded()
+      assert.ok(await page.locator('.summary').evaluate(el => el.scrollWidth <= el.clientWidth))
+      await page.keyboard.press('Escape')
+      await page.locator('.play').focus()
+      await page.locator('.play').blur()
+      await shot('mobile')
+    }
+    await page.click('.trend-open')
+    assert.ok(await page.locator('.trends').evaluate(el => el.scrollWidth <= el.clientWidth), width + 'px 그래프 넘침')
+    if (width === 390) await shot('trends-mobile')
+    await page.keyboard.press('Escape')
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.click('.about')
+  await page.click('.reset-demo')
+  await page.waitForSelector('.district.ready')
+  assert.equal(await page.inputValue('.scenario select'), 'CONT168_FULL')
+  assert.equal(await page.inputValue('.speed select'), '1')
+  assert.equal(await page.getAttribute('.theme', 'aria-checked'), 'true')
+  assert.equal(await time(), 24)
+  await page.click('.theme')
+  await page.click('.trend-open')
+  await shot('trends')
+  await page.locator('.plot input').click()
+  assert.equal(await time(), 84)
+  await page.locator('.plot input').fill('24')
+  await page.locator('.metric-buttons button').nth(1).click()
+  assert.match(await page.innerText('.trend-values'), /미사용/)
+  await page.locator('.metric-buttons button').nth(2).click()
+  assert.match(await page.innerText('.trend-values'), /487.27/)
+  await page.locator('.metric-buttons button').nth(3).click()
+  assert.match(await page.innerText('.plot-note'), /두 조건 모두/)
+  await page.keyboard.press('Escape')
+  console.log('시설 3개, 상세 지표 4개와 화면 너비 6개 검증')
+  // GPU를 사용할 수 없는 환경에서도 안내와 이름표, 시간 조작을 유지한다.
+  const fallback = await context.newPage()
+  await fallback.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type.startsWith('webgl') ? null : get.call(this, type, ...args)
+    }
+  })
+  // 잘못된 수치가 화면에 남는 대신 오류와 재시도를 제공하는지 확인한다.
+  await fallback.addInitScript(() => {
+    const original = window.fetch
+    window.fetch = (resource, init) => {
+      if (String(resource).startsWith('data:application/json') || String(resource).includes('comparison.v2')) {
+        return Promise.resolve(new Response('{}'))
+      }
+      return original(resource, init)
+    }
+    window.restoreData = () => { window.fetch = original }
+  })
+  await fallback.goto(target)
+  await fallback.waitForSelector('.notice [role="alert"]')
+  assert.equal(await fallback.locator('.result').count(), 0)
+  await fallback.evaluate(() => window.restoreData())
+  await fallback.click('.notice button')
+  await fallback.waitForSelector('.district.static')
+  await fallback.click('.pin.hospital')
+  await fallback.waitForSelector('.site-detail.hospital')
+  await fallback.click('[aria-label="1시간 후"]')
+  assert.equal(await fallback.inputValue('#elapsed'), '25')
+  const background = await fallback.evaluate(async () => {
+    const value = getComputedStyle(document.querySelector('.markers'), '::before').backgroundImage
+    if (!value.startsWith('url(')) return false
+    const image = new Image()
+    image.src = value.slice(5, -2)
+    await image.decode()
+    return image.naturalWidth > 0
+  })
+  assert.ok(background, '대체 지도 배경')
+  assert.deepEqual(errors, [])
+  console.log(offline ? '오프라인 3D·정적 지도 통과, HTTP 요청 0건' : '서버 3D·정적 지도 통과')
+} finally {
+  await browser.close()
+}

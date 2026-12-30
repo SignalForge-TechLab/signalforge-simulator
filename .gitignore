@@ -1,6 +1,7 @@
 # 공개 작업 트리에는 원본 자료와 개인 환경을 넣지 않는다.
 **/node_modules/
 **/dist/
+**/dist-offline/
 **/.vite/
 **/coverage/
 *.tsbuildinfo
@@ -41,5 +42,7 @@ web/public/*
 !web/public/map/
 web/public/data/*
 web/public/map/*
-!web/public/data/.gitkeep
+!web/public/data/comparison.v2.json
 !web/public/map/.gitkeep
+**/__pycache__/
+*.py[cod]
