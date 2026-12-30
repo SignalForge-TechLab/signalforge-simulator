@@ -8,6 +8,10 @@
 
 ## 1. 실행
 
+[시뮬레이터 바로 열기](https://signalforge-techlab.github.io/signalforge-simulator/) · [배포 기록 및 재실행](docs/steps/14-15/README.md)
+
+main에 병합하면 GitHub Actions가 웹 테스트와 빌드, 공개 파일 점검을 거쳐 GitHub Pages에 배포합니다. PR에서는 검증만 실행합니다. 사이트는 마지막으로 배포에 성공한 버전을 표시합니다.
+
 **시연용 HTML을 받았다면** `SignalForge.html`을 Chrome에서 엽니다. 별도 설치나 서버 없이 지도와 분석 기능을 쓸 수 있습니다. 원본 출처 사이트를 방문할 때는 인터넷이 필요합니다. 직접 파일을 만드는 방법은 [오프라인 시연 안내](docs/steps/14-12/README.md)에 있습니다.
 
 ### 개발 모드
@@ -142,7 +146,7 @@ git diff -- web/public/data/comparison.v2.json
 npm --prefix web run check
 ```
 
-`sync:simulation`이 Python 계산, 전체 5개 사례와 15개 운전 결과 검증, 웹용 항목 선별과 파일 저장까지 처리합니다. 계산 또는 검증 오류가 생기면 기존 파일을 유지합니다. 입력 폴더를 감시하거나 자동 배포하지 않습니다. 전체 v1 파일을 별도로 받은 경우에는 [기존 파일로 검증하기](docs/steps/14-6/README.md#기존-파일로-검증하기)를 따르세요.
+`sync:simulation`이 Python 계산, 전체 5개 사례와 15개 운전 결과 검증, 웹용 항목 선별과 파일 저장까지 처리합니다. 계산 또는 검증 오류가 생기면 기존 파일을 유지합니다. 이 명령은 로컬 결과만 갱신합니다. 검토를 거쳐 main에 병합해야 사이트에 반영됩니다. 전체 v1 파일을 별도로 받은 경우에는 [기존 파일로 검증하기](docs/steps/14-6/README.md#기존-파일로-검증하기)를 따르세요.
 
 ## 4. 검증과 문제 해결
 
