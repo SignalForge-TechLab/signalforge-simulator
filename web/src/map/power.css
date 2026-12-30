@@ -122,8 +122,8 @@
   .pin i { width: 19px; height: 19px; }
 }
 
-/* 주 공급원은 배전선, 개별 공급원은 인입선과 하단 카드가 같은 색을 사용한다. */
-[data-source=generator] { --accent: #01b1d6; }
+/* 인입선과 하단 카드는 같은 색이다. 둘 이상의 공급원은 배전선만 가중 혼합한다. */
+[data-source=generator] { --accent: #98a9bb; }
 [data-source=grid] { --accent: #4789fa; }
 [data-source=solar] { --accent: #f4a409; }
 [data-source=ess] { --accent: #00af88; }
@@ -137,7 +137,9 @@
   --wire: #90ffe2; --wire-edge: #00846e; --shine: #00dfac; --light: #7dffdb;
 }
 .district[data-supply=partial] .hub { --wire: #ffd590; --shine: #ff9000; --light: #ffc061; }
-.feed[data-source=generator] { --wire: #b3faff; --wire-edge: #0086ac; --shine: #00adfe; }
+.district[data-source=generator],.feed[data-source=generator] {
+  --wire: #dce7ee; --wire-edge: #5b6c83; --shine: #a4b8cd; --light: #dce7ee;
+}
 .feed[data-active=false] { display: none; }
 .feed[data-source=grid][data-active=false] { display: inline; }
 .feed[data-active=false] :is(.shine,.pulse) { display: none; }
@@ -227,4 +229,23 @@
   .mix-heading > span > span { display:none; }
   .mix-cell, .mix-total { font-size: 9px; }
   .mix-cell strong,.mix-total strong { font-size: 11px; }
+}
+
+/* 구역 안은 자립 공급, 주변 도시는 외부망을 따른다. */
+[data-lighting=day] :is(.yards,.streets),[data-grid=off] .streets,
+:is([data-supply=off],[data-supply=idle]) .yards { display:none; }
+[data-lighting=twilight] :is(.yards,.streets) { opacity:.48; }
+[data-daylight="0.67"] .streets circle:nth-child(odd) { display:none; }
+.wire .bed { stroke-width:3.6px; }
+.wire .core { stroke-width:1.65px; }
+[data-supply=partial] .wire .core { stroke-width:1px; }
+[data-supply=partial] .wire .bed { stroke-width:2.5px; }
+[data-supply=partial] .wire .pulse { stroke-dasharray:.1 87.9; }
+[data-supply=partial] .wire .bead { stroke-width:3.4px; }
+[data-supply=partial] .wire .shine { opacity:.28; }
+[data-supply=partial] .mix-total { background:#a94c06; }
+.deficit { font-size:.9em; }
+@media (max-width:1050px) {
+  .mix-total:has(.deficit) > span { font-size:0; }
+  .deficit { font-size:10px; }
 }

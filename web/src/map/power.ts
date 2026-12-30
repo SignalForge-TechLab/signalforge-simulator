@@ -11,10 +11,12 @@ export const supplyNames = { full: '정상 공급', partial: '부분 공급', of
 // 기기의 현지 시각과 무관하게 실험 시작을 자정으로 둔다. 종료 시각도 시계에는 그대로 표시한다.
 export function mapClock(elapsed: number, setting: Lighting) {
   const hour = elapsed % 24
-  const theme: Theme = setting !== 'auto' ? setting :
-    hour === 6 || hour === 18 ? 'twilight' : hour >= 7 && hour < 18 ? 'day' : 'night'
-  const name = theme === 'day' ? '캠퍼스' : theme === 'night' ? '네온' : hour === 6 ? '새벽' : '노을'
-  return { theme, skin: skins[theme], name, hour, label: String(hour).padStart(2, '0') + ':00' }
+  // 05~08시와 17~20시에 같은 조도 단계를 반대 방향으로 거친다.
+  const daylight = setting === 'day' ? 1 : setting === 'night' ? 0
+    : Math.max(0, Math.min(1, (hour - 5) / 3, (20 - hour) / 3))
+  const theme: Theme = daylight === 1 ? 'day' : daylight === 0 ? 'night' : 'twilight'
+  const name = theme === 'day' ? '캠퍼스' : theme === 'night' ? '네온' : hour < 12 ? '새벽' : '노을'
+  return { theme, daylight, skin: skins[theme], name, hour, label: String(hour).padStart(2, '0') + ':00' }
 }
 
 export type MapClock = ReturnType<typeof mapClock>
@@ -40,18 +42,30 @@ export function powerFlow(flow: Flow) {
     grid: flow.grid_kwh, generator: flow.generator_kwh,
     solar: flow.pv_direct_kwh, ess: flow.ess_kwh,
   }
-  // 혼합 공급에서는 가장 큰 공급원의 색을 쓰되 하단에는 모든 공급원을 표시한다.
+  // 전원별 인입선은 고유색을 유지하고, 혼합 공급의 배전선만 시설 공급 비율로 섞는다.
   const active = (Object.keys(loads) as PowerSource[])
     .filter(k => loads[k] > tolerance).sort((a,b) => loads[b] - loads[a])
   const charge = flow.pv_charge_kwh + flow.grid_charge_kwh
   const battery = charge > tolerance ? '충전' : loads.ess > tolerance ? '방전' : '대기'
   return {
-    ...supplied, loads, active, primary: active[0] ?? 'none',
+    ...supplied, loads, active, blend: blendLight(loads, active), primary: active[0] ?? 'none',
     solarUsed: loads.solar + flow.pv_charge_kwh,
     gridUsed: loads.grid + flow.grid_charge_kwh,
     charge, battery,
   }
 }
+const lightRgb: Record<PowerSource, number[]> = {
+  grid: [65, 144, 255], generator: [174, 192, 211], solar: [255, 187, 17], ess: [10, 228, 171],
+}
+
+function blendLight(loads: Record<PowerSource, number>, active: PowerSource[]) {
+  if (active.length < 2) return undefined
+  const total = active.reduce((s, key) => s + loads[key], 0)
+  const rgb = [0, 1, 2].map(i => Math.round(
+    active.reduce((s, key) => s + loads[key] * lightRgb[key][i]!, 0) / total))
+  return 'rgb(' + rgb.join(',') + ')'
+}
+
 export type PowerFlow = ReturnType<typeof powerFlow>
 
 const whole = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })

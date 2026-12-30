@@ -57,7 +57,7 @@ try {
   assert.equal(await page.innerText('.B1 .status'), '부분 공급')
   await seek(58)
   assert.equal(await page.innerText('.B1 .status'), '정상 공급')
-  assert.equal(await page.innerText('.B1 .fuel strong'), '0.00 L')
+  assert.equal(await page.innerText('.B1 .fuel strong'), '0 L')
   await page.click('.jump')
   await page.click('.gain')
   assert.match(await page.innerText('.summary'), /48\.9시간/)
@@ -83,7 +83,7 @@ try {
         await seek(t)
         const index = Math.min(t, data.hours - 1)
         const actual = await page.locator('.result').evaluateAll(items => items.map(el => [
-          el.querySelector('.mode').textContent, el.querySelector('.fuel strong').textContent,
+          el.querySelector('.mode').textContent, el.querySelector('.fuel strong').textContent, el.querySelector('.fuel strong').title,
           el.querySelector('.missing dd')?.title ?? null, el.querySelector('.status').textContent,
           el.querySelector('.storage strong').title, el.querySelector('.meter-title span').textContent,
         ]))
@@ -94,7 +94,7 @@ try {
           const supplied = data.timeline[index].demand_kw - flow.unserved_kwh
           const stock = t ? series[t - 1].fuel_left_l : data.initial_fuel_l
           const soc = t ? series[t - 1].soc_kwh : data.conditions[mode].initial_soc_kwh
-          return [mode, format(stock) + ' L', missing ? format(flow.unserved_kwh) + ' kWh' : null,
+          return [mode, Math.round(stock).toLocaleString('ko-KR') + ' L', format(stock) + ' L', missing ? format(flow.unserved_kwh) + ' kWh' : null,
             missing ? supplied > 1e-6 ? '부분 공급' : '공급 중단' : '정상 공급',
             mode === 'A' ? 'ESS 미사용' : format(soc) + ' kWh / ' + ess_capacity_kwh + ' kWh',
             Math.round(100 * stock / data.initial_fuel_l) + '%']
@@ -132,6 +132,20 @@ try {
   await page.click('.play')
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await page.waitForSelector('.play[aria-label="재생"]')
+  await seek(0)
+  await page.click('.strip-switch')
+  assert.equal(await page.locator('.periods').isVisible(),false)
+  for(const type of ['fuel','soc','unserved','charging']) {
+    await page.selectOption('.strip select',type)
+    await page.fill('.strip input','44')
+    assert.equal(await time(),44)
+    assert.equal(await page.locator('.strip-dot').count(),2)
+    assert.equal(await page.locator('.strip-outage').count(),4)
+    assert.equal(await page.innerText('.interval b'),'44~45시간')
+  }
+  await page.locator('.strip input').click()
+  assert.equal(await time(),48)
+  await page.click('.strip-switch')
   await seek(0)
   await page.click('.next-grid')
   const first = cases.MAR2026.timeline.find(row => row.grid_on !== cases.MAR2026.timeline[0].grid_on)
@@ -194,6 +208,7 @@ try {
       return heading.bottom <= card.top &&
         Array.from(document.querySelectorAll('.mix, .mix-cell, .mix-total')).every(el => el.scrollWidth <= el.clientWidth + 1)
     })
+    if (width<=850) assert.equal(await page.locator('.strip-switch').isVisible(),false)
     assert(fits, width + 'px 시설 전력 흐름의 제목과 값 겹침')
     for (const selector of ['.play', '.jump', '.theme', '.pairs', '.gain', '.mix', '.trend-open']) {
       const rect = await page.locator(selector).boundingBox()

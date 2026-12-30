@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { Map } from 'maplibre-gl'
 import { lngLat, sites, type XY } from './sites'
+import { streetLights, yardLights } from './neighborhood'
 import { tolerance } from '../simulation/comparison'
 import { kw, type PowerFlow } from './power'
 
@@ -10,7 +11,7 @@ const start = sites.energy.center
 const junction: XY = [0, -82]
 const lines: XY[][] = [
   [start, junction],
-  [junction, [-43, -82], [-43, -40], [-78, -40]],
+  [start, [100,-150], [-178,-150], [-178,-70], [-150,-70]],
   [junction, [0, 73], [-100, 73], [-100, 54]],
   [start, [135, -82], [135, 0], [100, 0], [100, 41]],
 ]
@@ -39,7 +40,7 @@ function route(points: XY[]) {
 // 화면에 그리는 배선은 가상의 경로이다. 모든 표식은 같은 투영 함수를 공유한다.
 const inputs: XY[][] = [
   [[1550, 0], [200, 0], [200, -82], start],
-  [start, [151, -117]],
+  [start, [151, -119]],
   [[151, -47], start],
   [[36,-42], start], [[41,-92], start], [[43,-122], start],
 ]
@@ -61,6 +62,8 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
     const layer = svg.current!
     const wires = layer.querySelectorAll<SVGGElement>('.wire')
     const lights = layer.querySelectorAll<SVGCircleElement>('.pool')
+    const lamps = layer.querySelectorAll<SVGCircleElement>('.lamp-pool')
+    const lampPositions = [...yardLights, ...streetLights]
     const source = layer.querySelector<SVGGElement>('.hub')!
     const branch = layer.querySelector<SVGCircleElement>('.junction')!
     const feeds = layer.querySelectorAll<SVGGElement>('.feed')
@@ -86,6 +89,12 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
         node.setAttribute('cx', String(x))
         node.setAttribute('cy', String(y))
         node.setAttribute('r', String(Math.min(140, Math.hypot(jx-sx,jy-sy)*.37)))
+      })
+      lamps.forEach((node,i) => {
+        const [x,y] = point(lampPositions[i]!)
+        node.setAttribute('cx', String(x))
+        node.setAttribute('cy', String(y))
+        node.setAttribute('r', String(Math.min(37,Math.hypot(jx-sx,jy-sy)*.098)))
       })
       feeds.forEach((group,i) => {
         const coords = inputs[i]!.map(point)
@@ -142,13 +151,18 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
       <radialGradient id="hub-light"><stop stopColor="currentColor" stopOpacity=".95"/>
         <stop offset="1" stopColor="currentColor" stopOpacity="0"/></radialGradient>
     </defs>
+    <g className="yards">{yardLights.map((_,i)=><circle key={i} className="lamp-pool" fill="url(#window-light)"/>)}</g>
+    <g className="streets">{streetLights.map((_,i)=><circle key={i} className="lamp-pool" fill="url(#window-light)"/>)}</g>
     {offsets.map((_, i) => <circle key={i} className="pool" fill="url(#window-light)"/>)}
     {inputs.map((_,i) => <g key={i} className="feed" data-source={feedSources[i]}
       data-active={flags[i]} data-reverse={i === 1 && battery === '방전'}>
       <path className="bed"/><path className="shine"/><path className="core"/>
       <path className="pulse bloom"/><path className="pulse bead"/>
     </g>)}
-    {lines.map((_,i) => <g key={i} className="wire">
+    {lines.map((_,i) => <g key={i} className="wire" style={power.blend ? {
+      '--wire':power.blend, '--shine':power.blend, '--light':power.blend,
+      '--wire-edge':'color-mix(in srgb, '+power.blend+' 50%, #182638)',
+    } as CSSProperties : undefined}>
       <path className="bed"/><path className="shine"/><path className="core"/>
       <path className="pulse bloom"/><path className="pulse bead"/>
     </g>)}

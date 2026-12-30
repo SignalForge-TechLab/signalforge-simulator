@@ -1,0 +1,49 @@
+.impact-canvas {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 33%,#12121e35);
+}
+.impact-actions,.impact-caption {
+  position:absolute; right:calc(var(--gutter) + 54px); top:var(--gutter); z-index:2;
+  background:#fff; box-shadow:var(--depth); border-radius:11px;
+  display:flex; align-items:center; padding:5px; gap:3px; font-size:13px;
+}
+.impact-caption,.impact-caption:hover:not(:disabled) {
+  height:41px; background:#122338f2; border:1px solid #ffffff48; color:#fff; padding:0 13px; gap:7px;
+}
+.impact-caption i { width:7px; height:7px; border-radius:50%; background:#ff8b45; box-shadow:0 0 9px #ff8b45; }
+.impact-caption span { margin-left:6px; padding-left:10px; border-left:1px solid #ffffff40; color:#d6e0ed; font-size:12px; }
+.impact-actions button { padding:0 9px; font-size:13px; height:31px; border:none; gap:5px; border-radius:7px; }
+.impact-actions button[aria-pressed=true] { color:#9b4316; background:#fff0e5; }
+@media (max-width:1190px) {
+  .impact-actions span { display:none; }
+  .impact-actions,.impact-caption { top:12px; right:56px; }
+  .impact-actions button { padding:0 6px; height:26px; }
+}
+@media (min-width:851px) and (max-width:1040px), (max-width:608px) {
+  .impact-actions { top:204px; right:12px; flex-direction:column; padding:0; gap:0; }
+  .impact-actions button { width:36px; height:34px; justify-content:center; }
+  .impact-caption { top:auto; bottom:112px; right:12px; height:30px; font-size:11px; padding:0 8px; }
+}
+@media (max-width:540px) {
+  .impact-actions { right:8px; top:195px; }
+  .impact-actions button { width:33px; height:26px; }
+  .impact-caption { bottom:97px; right:auto; left:9px; }
+}
+@media (max-width:360px) {
+  .impact-caption { gap:3px; padding:0 6px; }
+  .impact-caption span { font-size:10px; margin-left:2px; padding-left:5px; }
+}
+
+/* 3D 전경에서는 지도와 조명, 배전선만 남긴다. 시간과 운전 조건은 그대로 조작 가능하다. */
+.scene:has([data-overview=true]) aside,
+.district[data-overview=true] :is(.map-controls,.mix,.flow-tag,.pin,.tools) { display:none; }
+.district[data-overview=true] { --edge:0px; }
+.district[data-overview=true] .impact-actions {
+  top:14px; right:14px; flex-direction:row; padding:4px;
+}
+.district[data-overview=true] .impact-actions button:first-child { background:#203d56; color:#fff; }
+.district[data-overview=true] .impact-actions button:first-child span { display:inline; }
+.district[data-overview=true] .impact-actions button { width:auto; height:31px; padding:0 9px; }
+@media (max-width:850px) {
+  .scene .district[data-overview=true] { flex:1 0 420px; }
+}

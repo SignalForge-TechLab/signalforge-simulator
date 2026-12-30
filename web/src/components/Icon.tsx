@@ -1,4 +1,6 @@
 const paths = {
+  frame: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  replay: 'M3 4v6h6M4 10a8.5 8.5 0 1 1 .5 5M10 9l5 3-5 3z',
   play: 'M7 4l13 8-13 8z',
   pause: 'M8 5v14M16 5v14',
   first: 'M5 5v14m14-14L9 12l10 7z',

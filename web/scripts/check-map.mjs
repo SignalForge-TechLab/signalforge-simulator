@@ -44,6 +44,24 @@ try {
   assert.equal(await state(), 'full')
   assert(await shown('.wire .bead'))
   assert((await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length))>0)
+  await page.locator('.impact-caption').waitFor({ state: 'visible' })
+  await page.click('.impact-caption')
+  await page.click('[aria-label="피해 흔적"]')
+  assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'false')
+  await page.click('[aria-label="가상 피격 장면 다시 보기"]')
+  await page.waitForSelector('.impact-canvas')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'true')
+  assert.equal(await page.inputValue('#elapsed'),'24')
+  await page.click('[aria-label="3D 전경"]')
+  await page.waitForSelector('.district[data-overview=true]')
+  assert(!await page.locator('aside').isVisible())
+  assert(!await page.locator('.pin.hospital').isVisible())
+  assert(await page.locator('.wire .core').first().isVisible())
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.district[data-overview=false] .pin.hospital')
+  assert.equal(await page.inputValue('#elapsed'),'24')
+  console.log('피격 도입부, 피해 흔적 전환, 3D 전경 복귀와 시점 보존 확인')
   await page.click('.map-mode button:first-child')
   assert.equal(await state(),'off')
   assert(!await shown('.wire .bead') && !await shown('.aura'))
@@ -65,9 +83,9 @@ try {
   assert.match(await flow(), /599 kW.*100%/)
   for (const [t, expected, style, label] of [
     [29, 'night', 'neon', '네온'], [30, 'twilight', 'blend', '새벽'],
-    [31, 'day', 'campus', '캠퍼스'], [36, 'day', 'campus', '캠퍼스'],
+    [31, 'twilight', 'blend', '새벽'], [32, 'day', 'campus', '캠퍼스'], [36, 'day', 'campus', '캠퍼스'],
     [41, 'day', 'campus', '캠퍼스'], [42, 'twilight', 'blend', '노을'],
-    [43, 'night', 'neon', '네온'], [44, 'night', 'neon', '네온'],
+    [43, 'twilight', 'blend', '노을'], [44, 'night', 'neon', '네온'],
   ]) {
     await seek(t)
     assert.equal(await light(), expected)
@@ -85,6 +103,7 @@ try {
   await seek(48)
   assert.equal(await state(),'partial')
   assert(!await alarm())
+  assert.match(await page.innerText('.deficit'),/67 kW 부족/)
   assert(await shown('.wire .bead'))
   await seek(49)
   assert.equal(await state(),'off')
@@ -107,6 +126,7 @@ try {
   assert.equal(await skin(), 'campus')
   assert.equal(await light(), 'day')
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('[aria-label="가상 피격 장면 다시 보기"]').waitFor({state:'hidden'})
   assert.equal(await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length),0)
   console.log('두 지도 스타일, 구역 공급·소등·부분 공급·회복, 밝기 경계 및 동작 줄이기 통과')
 

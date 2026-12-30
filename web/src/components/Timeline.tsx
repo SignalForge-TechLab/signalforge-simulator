@@ -1,4 +1,7 @@
-import type { Dispatch } from 'react'
+import { TrendStrip } from './TrendStrip'
+import type { Metric } from '../simulation/trends'
+import './strip.css'
+import { useState, type Dispatch } from 'react'
 import { speeds, type Action, type Player } from '../simulation/playback'
 import type { Scenario } from '../simulation/comparison'
 import { gridPeriods } from '../simulation/selectors'
@@ -7,6 +10,8 @@ import { Icon } from './Icon'
 type Props = { current: Player; data: Scenario; dispatch: Dispatch<Action> }
 
 export function Timeline({ current, data, dispatch }: Props) {
+  const [expand, setExpand] = useState(false)
+  const [metric, setMetric] = useState<Metric>('fuel')
   const { playing, speed, elapsed } = current
   function setElapsed(elapsed: number) { dispatch({ type: 'time', elapsed }) }
   const total = data.hours
@@ -14,7 +19,7 @@ export function Timeline({ current, data, dispatch }: Props) {
   const ticks = Array.from({ length: total / 24 + 1 }, (_, i) => i * 24)
   const periods = gridPeriods(data)
   return (
-    <footer>
+    <footer className={expand ? 'expanded' : ''}>
       <div className="transport">
         <button className="play" aria-label={playLabel} title={playLabel + ' (Space)'}
           onClick={() => dispatch({ type: 'toggle' })}>
@@ -33,6 +38,7 @@ export function Timeline({ current, data, dispatch }: Props) {
         <output htmlFor="elapsed">{elapsed}<small> / {total} h</small></output>
       </div>
       <div className="slider">
+        {expand && <TrendStrip current={current} data={data} metric={metric} onMetric={setMetric} onSeek={setElapsed}/>}
         {periods.length > 1 && <div className="periods" role="group" aria-label="외부망 구간 시작으로 이동">
           {periods.map(({ start, end, on }) => {
             const title = (on ? '연결' : '정전') + ' ' + start + '~' + end + '시간'
@@ -51,6 +57,8 @@ export function Timeline({ current, data, dispatch }: Props) {
         </div>
       </div>
       <nav aria-label="시간 이동">
+        <button className="strip-switch" aria-pressed={expand} title="작은 그래프" aria-label="작은 그래프"
+          onClick={() => setExpand(!expand)}><Icon name="chart" size={15}/><span>그래프</span></button>
         {periods.length > 1 && <div className="legend"><span className="outage">정전</span><span className="connected">연결</span></div>}
         <button aria-label="시작 시점" title="0시간" disabled={!elapsed} onClick={() => setElapsed(0)}><Icon name="first" /></button>
         <button aria-label="1시간 전" disabled={!elapsed} onClick={() => setElapsed(elapsed - 1)}><Icon name="left" /></button>

@@ -30,7 +30,7 @@ export function EnergyMix({ run, power, open }: Props) {
         })}
         <Icon name="right" size={17} />
         <span className="mix-total" data-state={state}>
-          <span>시설 공급</span>
+          <span>시설 공급{state === 'partial' && <span className="deficit"> · {kw(run.flow.unserved_kwh)} kW 부족</span>}</span>
           <strong>{kw(delivered)} <small>kW</small> <em>· {percent}</em></strong>
         </span>
       </span>

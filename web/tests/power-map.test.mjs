@@ -13,8 +13,8 @@ test('자동 스타일은 매일 같은 시각에 전환하고 수동 고정은 
   for (let t = 0; t <= 168; t++) {
     const h = t % 24
     const clock = mapClock(t, 'auto')
-    const expected = [6, 18].includes(h) ? ['twilight', 'blend']
-      : h > 6 && h < 18 ? ['day', 'campus'] : ['night', 'neon']
+    const expected = [6, 7, 18, 19].includes(h) ? ['twilight', 'blend']
+      : h >= 8 && h < 18 ? ['day', 'campus'] : ['night', 'neon']
     assert.deepEqual([clock.theme, clock.skin], expected, t + '시간')
     for (const [mode, skin] of [['day', 'campus'], ['night', 'neon']]) {
       const fixed = mapClock(t, mode)
@@ -25,12 +25,13 @@ test('자동 스타일은 매일 같은 시각에 전환하고 수동 고정은 
   assert.equal(mapClock(44, 'auto').label, '20:00')
 })
 
-test('새벽과 노을은 주간 캠퍼스 지면과 야간 네온 지면의 중간색을 쓴다', () => {
-  const groundAt = t => tone('ground', mapClock(t, 'auto').theme)
-  assert.equal(groundAt(36), '#e0e6df')
-  assert.equal(groundAt(44), '#0a1024')
-  assert.equal(groundAt(30), 'rgb(117,123,130)')
-  assert.equal(groundAt(42), groundAt(30))
+test('05~08시와 17~20시는 서서히 밝아지고 어두워지며 수동 모드는 고정한다', () => {
+  const level = h => mapClock(h,'auto').daylight
+  assert.deepEqual([5,6,7,8,17,18,19,20].map(level),[0,1/3,2/3,1,1,2/3,1/3,0])
+  assert.equal(level(5.5),1/6)
+  assert.notEqual(tone('ground','twilight',level(6)),tone('ground','twilight',level(7)))
+  assert.equal(mapClock(42,'day').daylight,1)
+  assert.equal(mapClock(36,'night').daylight,0)
 })
 
 test('동일 시각 A의 공급 중단과 B1의 정상 공급, 부분 공급과 회복을 구분한다', () => {
@@ -117,4 +118,12 @@ test('잔량이 남아 있어도 부하에 전달되지 않으면 중단이고 �
   assert.equal(powerFlow({...flow, unserved_kwh:2, pv_direct_kwh:1}).state,'partial')
   assert.equal(kw(.34),'<1')
   assert.equal(kw(1e-10),'0')
+})
+
+test('혼합색은 부하에 보낸 전력에만 비례하며 충전량에 영향받지 않는다', () => {
+  const row = selectHour(cases.CONT168_FULL,42).B1.flow
+  const mixed = powerFlow({...row, ess_kwh:0, generator_kwh:100, pv_direct_kwh:300})
+  assert.equal(mixed.blend,'rgb(235,188,66)')
+  assert.equal(mixed.blend,powerFlow({...row, ess_kwh:0, generator_kwh:100, pv_direct_kwh:300, pv_charge_kwh:20}).blend)
+  assert.equal(powerFlow(selectHour(cases.CONT168_FULL,36).B1.flow).blend,undefined)
 })

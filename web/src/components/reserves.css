@@ -25,8 +25,8 @@
 .reserves .fuel .track div { background: #f47c1f; }
 .reserves .storage .track div { background: #04a780; }
 .runs .A .storage strong { color: #758899; font-size: 17px; line-height: 26px; }
-.runs [data-state=off] .fuel strong,.runs [data-state=off] .fuel small,.runs .missing dd { color: #b3321e; }
-.runs [data-state=off] .fuel .track { background: repeating-linear-gradient(-52deg,#ffe1d7 0px 6px,#f6c5b7 6px 11px); }
+.runs .fuel[data-empty=true] strong,.runs .fuel[data-empty=true] small,.runs .missing dd { color: #b3321e; }
+.runs .fuel[data-empty=true] .track { background: repeating-linear-gradient(-52deg,#ffe1d7 0px 6px,#f6c5b7 6px 11px); }
 .runs .result dl { gap: 5px; }
 .runs .result dt { font-size: 13px; }
 .runs .result dd { font-size: 15px; }
@@ -67,4 +67,33 @@
   .reserves .track,.reserves .storage .meter-title { grid-column: 1 / -1; }
   .reserves .storage strong { grid-column: 1 / -1; text-align: right; }
   .reserves strong,.runs .result .fuel strong,.runs .A .storage strong { font-size: 13px; text-align: right; margin: 0; }
+}
+
+/* 정수로 읽는 패널이다. 원래 값은 title과 상세 분석에서 확인할 수 있다. */
+@media (min-width:1100px) and (min-height:820px) {
+  .scene aside { padding: 18px 20px; }
+  .runs .result { padding: 11px 14px; }
+  .reserves { margin: 9px 0 11px; }
+  .reserves strong, .runs .result .fuel strong { font-size: 29px; margin-block: 3px; }
+  .runs .A .storage strong { line-height: 35px; }
+  .reserves .track { height: 18px; border-radius: 10px; }
+  .runs .result dd,.runs .result .shortage,.runs .result .missing dd { font-size: 21px; letter-spacing: -.04em; }
+  .runs .result dl > div { align-items: center; }
+  .scene aside .demand { margin: 9px 0; }
+}
+@media (min-width:851px) and (max-height:819px) {
+  .reserves strong,.runs .result .fuel strong { font-size: 22px; }
+  .reserves .track { height: 13px; }
+  .runs .result dd,.runs .result .shortage { font-size: 17px; }
+  .runs .result dl > div { align-items: center; }
+  .runs .result { padding-block: 8px; }
+  .reserves { margin: 5px 0 8px; }
+}
+@media (max-width:400px) {
+  .runs .result .missing { gap: 3px; }
+  .runs .result .missing dt { font-size: 10px; }
+}
+@media (max-width:510px) {
+  .runs .result { padding-inline:7px; }
+  .runs .result dt { letter-spacing:-.04em; }
 }

@@ -30,9 +30,9 @@ function Result({ run, initial, capacity, onSeek }: ResultProps) {
         <span className="status">{label}</span>
       </div>
       <div className="reserves">
-        <div className="fuel">
+        <div className="fuel" data-empty={run.fuel <= 1e-6}>
           <div className="meter-title"><b>연료</b><span>{Math.round(fuelPct)}%</span></div>
-          <strong>{two.format(run.fuel)} <small>L</small></strong>
+          <strong title={two.format(run.fuel) + ' L'}>{kw(run.fuel)} <small>L</small></strong>
           <div className="track" aria-hidden="true"><div style={{ width: fuelPct + '%' }} /></div>
         </div>
         <div className="storage">
@@ -51,7 +51,7 @@ function Result({ run, initial, capacity, onSeek }: ResultProps) {
             title={run.firstShortage + '시간 구간으로 이동'} onClick={() => onSeek(run.firstShortage)}>
             {held(run)}<Icon name="right" size={13} />
           </button>}</dd></div>
-        {run.short && <div className="missing"><dt>부족 전력</dt>
+        {run.short && <div className="missing"><dt>지금 못 보내는 전력</dt>
           <dd title={two.format(run.flow.unserved_kwh) + ' kWh'}>{kw(run.flow.unserved_kwh)} kW</dd></div>}
       </dl>
     </section>
@@ -125,7 +125,7 @@ export function ComparisonPanel({ data, view, id, onSeek, playing, capacity }: P
         {next && <button className="next-grid" onClick={() => onSeek(next.start)}>
           {next.start}h {next.on ? '복전' : '정전'}<Icon name="right" size={13} /></button>}</p>
       <div className="line demand">
-        <div>필수 전력 수요<strong>{two.format(view.demand.demand_kw)} <small>kW</small></strong></div>
+        <div>필수 전력 수요<strong title={two.format(view.demand.demand_kw) + ' kW'}>{kw(view.demand.demand_kw)} <small>kW</small></strong></div>
         <span className="interval">{view.ended ? '직전' : '다음'} 1시간<br /><b>{view.index}~{view.index + 1}시간</b></span>
       </div>
       <div className="runs" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">

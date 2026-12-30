@@ -94,3 +94,15 @@ test('초기 구도는 데스크톱 비교 카드만큼 중심을 옮기고 모�
   assert.ok(full.zoom > mobile.zoom && full.zoom < 21)
   assert.ok(mobile.pitch > 0 && full.pitch <= 60)
 })
+
+test('피격 전후 도형은 주변부에만 속하고 공급 시설과 분리된다', () => {
+  for (const v of ['intact','ruins']) {
+    const items=features.filter(f=>f.properties.variant===v)
+    assert.ok(items.length>0)
+    for (const f of items) {
+      assert.equal(f.properties.site,undefined)
+      assert.ok(f.geometry.coordinates[0].every(([lng])=> Math.abs(lng)>lngLat([200,0])[0]))
+    }
+  }
+  assert.equal(features.filter(f=>f.properties.paint==='insulation' && f.properties.site==='energy').length,6)
+})

@@ -9,19 +9,20 @@ import { SiteDetail } from './SiteDetail'
 import { boundCenter, framing, navigation } from './camera'
 import { isSite, lngLat, siteIds, sites, type SiteId } from './sites'
 import { mapStyle, outline, setPalette } from './style'
+import { ImpactIntro } from './ImpactIntro'
 import { PowerLines } from './PowerLines'
 import { MapControls } from './MapControls'
 import { mapClock, powerFlow, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
-type Props = { data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
+type Props = { frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ data, view, lighting, onSeek }: Props) {
+export function District({ frameMs, data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
@@ -30,12 +31,32 @@ export function District({ data, view, lighting, onSeek }: Props) {
   const [phase, setPhase] = useState<'loading' | 'ready' | 'static'>('loading')
   const gridOn = view.gridOn
   const clock = mapClock(view.elapsed, lighting)
-  const { theme, skin } = clock
+  const { theme, skin, daylight } = clock
   const [side, setSide] = useState<'left' | 'right'>('right')
   const run = view[side]
   const power = powerFlow(run.flow)
   const previous = useRef<HTMLCanvasElement>(null)
   const [flat, setFlat] = useState(false)
+  const [overview, setOverview] = useState(false)
+  const overviewRef = useRef(false)
+  function toggleOverview() {
+    select(null)
+    const show = !overviewRef.current
+    overviewRef.current = show
+    setOverview(show)
+    if (homeView.current) {
+      const home=homeView.current
+      mapRef.current?.jumpTo({ ...home, pitch:show?46:47, bearing:show?-25:home.bearing })
+    }
+  }
+
+  useEffect(() => {
+    function escape(e:KeyboardEvent) {
+      if(e.key==='Escape' && !document.querySelector('dialog[open]') && overviewRef.current) toggleOverview()
+    }
+    document.addEventListener('keydown',escape)
+    return ()=>document.removeEventListener('keydown',escape)
+  },[])
 
   // React의 수요 갱신과 별도로 지도 이동 중 레이블 위치만 화면 좌표로 맞춘다.
   useEffect(() => {
@@ -50,6 +71,8 @@ export function District({ data, view, lighting, onSeek }: Props) {
       map?.remove()
       map = undefined
       mapRef.current = null
+      overviewRef.current = false
+      setOverview(false)
       setPhase('static')
     }
 
@@ -60,7 +83,7 @@ export function District({ data, view, lighting, onSeek }: Props) {
       homeView.current = initial
       let bounds = navigation(element.clientWidth, element.clientHeight, initial)
       const instance = new MapLibre({
-        container: element, style: mapStyle(theme, power.state, gridOn), center: initial.center,
+        container: element, style: mapStyle(theme, power.state, gridOn, daylight), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
         minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
@@ -85,7 +108,7 @@ export function District({ data, view, lighting, onSeek }: Props) {
       })
       instance.on('pitchend', () => setFlat(instance.getPitch() < 1))
       instance.on('click', event => {
-        if (!mapRef.current) return
+        if (!mapRef.current || overviewRef.current) return
         // 지붕이 다른 부지 위에 투영돼도 먼저 보이는 건물을 우선 선택한다.
         const feature = instance.queryRenderedFeatures(event.point, { layers: ['buildings', 'sites'] })
           .find(f => isSite(f.properties.site))
@@ -127,9 +150,9 @@ export function District({ data, view, lighting, onSeek }: Props) {
     }
   }, [])
 
-  // 새 색상이 준비되기 전 프레임을 0.26초간 겹쳐서 중간색 전환을 부드럽게 한다.
+  // 한 모의 시간의 길이만큼 이전 지도를 겹쳐 새벽·노을의 중간 밝기를 이어 준다.
   // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
-  const painted = useRef({ theme, gridOn, state: power.state })
+  const painted = useRef({ theme, daylight, gridOn, state: power.state })
   useEffect(() => {
     const map = mapRef.current
     if (phase !== 'ready' || !map) return
@@ -137,8 +160,8 @@ export function District({ data, view, lighting, onSeek }: Props) {
     const last = painted.current
     const cover = previous.current!
     const apply = () => {
-      painted.current = { theme, gridOn, state }
-      setPalette(map, theme, state, gridOn)
+      painted.current = { theme, daylight, gridOn, state }
+      setPalette(map, theme, state, gridOn, daylight)
     }
     const fade = () => {
       const canvas = map.getCanvas()
@@ -146,15 +169,15 @@ export function District({ data, view, lighting, onSeek }: Props) {
       cover.height = canvas.height
       cover.getContext('2d')?.drawImage(canvas, 0, 0)
       apply()
-      cover.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out'})
+      cover.animate([{opacity: 1}, {opacity: 0}], {duration: frameMs, easing: 'linear'})
     }
     alignPins(map, pins.current)
-    if (last.theme === theme && last.gridOn === gridOn && last.state === state) return
+    if (last.theme === theme && last.daylight === daylight && last.gridOn === gridOn && last.state === state) return
     cover.getAnimations().forEach(a => a.cancel())
-    if (last.state !== state || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
+    if (last.state !== state || last.gridOn !== gridOn || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
     else { map.once('render', fade); map.triggerRepaint() }
     return () => { map.off('render', fade) }
-  }, [phase, theme, power.state, gridOn])
+  }, [daylight, frameMs, phase, theme, power.state, gridOn])
   useEffect(() => {
     if (phase === 'ready' && mapRef.current) outline(mapRef.current, selected)
   }, [phase, selected])
@@ -192,10 +215,14 @@ export function District({ data, view, lighting, onSeek }: Props) {
   const loads = view.demand.facilities_kw
   return (
     <>
-      <section className={'district ' + phase} data-lighting={theme} data-skin={skin}
+      <section className={'district ' + phase} data-overview={overview} data-lighting={theme} data-daylight={daylight.toFixed(2)} data-skin={skin}
         data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
+        {phase === 'ready' && mapRef.current && <ImpactIntro map={mapRef.current} overview={overview} onOverview={toggleOverview} home={()=>{
+          select(null)
+          if (homeView.current) mapRef.current?.jumpTo(homeView.current)
+        }}/>}
         <div className="markers">
           {phase !== 'loading' && <PowerLines map={mapRef.current} power={power} gridOn={view.gridOn} />}
           {phase !== 'loading' && siteIds.map(id => (
@@ -233,7 +260,15 @@ export function District({ data, view, lighting, onSeek }: Props) {
 
 function camera(element: HTMLElement, panel: HTMLElement) {
   const covered = panel.offsetLeft > 0 ? panel.offsetLeft + panel.offsetWidth : 0
-  return framing(element.clientWidth, element.clientHeight, covered)
+  const base = framing(element.clientWidth, element.clientHeight, covered)
+  if(element.parentElement?.dataset.overview==='true') {
+    // 3D 시안에서는 상세 카드용 여백을 없애고 중앙 네 부지에 맞춘다.
+    base.padding={left:0,right:0,top:10,bottom:element.clientWidth>850 ? Math.round(element.clientHeight*.16) : 0}
+    base.zoom+=element.clientWidth > 850 ? .12 : .04
+    base.bearing=-25
+    base.pitch=46
+  }
+  return base
 }
 
 function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
