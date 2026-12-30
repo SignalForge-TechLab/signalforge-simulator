@@ -1,25 +1,61 @@
-import ConditionList from './components/ConditionList'
+import { useEffect, useState } from 'react'
+import resultUrl from '../public/data/comparison.v1.json?url&no-inline'
+import type { Comparison } from './simulation/comparison'
+import { loadComparison } from './simulation/load'
+import { selectHour } from './simulation/selectors'
+import { ComparisonPanel } from './components/ComparisonPanel'
+import { Timeline } from './components/Timeline'
+import { Header } from './components/Header'
+import { District } from './map/District'
 
-// 데이터 연결 전의 시작 화면이다. 실제 실험 수치나 임의의 대체값을 표시하지 않는다.
+type Status =
+  | { phase: 'loading' }
+  | { phase: 'failed'; reason: string }
+  | { phase: 'ready'; data: Comparison }
+
+function Screen({ data }: { data: Comparison }) {
+  // 좌우 결과와 시설 레이블은 모두 같은 경과 시각을 조회한다.
+  const [elapsed, setElapsed] = useState(24)
+  const view = selectHour(data, elapsed)
+  return (
+    <>
+      <div className="scene">
+        <District loads={view.demand.facilities_kw} />
+        <ComparisonPanel data={data} view={view} />
+      </div>
+      <Timeline elapsed={elapsed} total={data.hours} setElapsed={setElapsed} />
+    </>
+  )
+}
+
 export default function App() {
+  const [status, setStatus] = useState<Status>({ phase: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    loadComparison(resultUrl, controller.signal).then(data => {
+      if (!controller.signal.aborted) setStatus({ phase: 'ready', data })
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      const reason = error instanceof SyntaxError ? '파일을 읽을 수 없습니다.'
+        : error instanceof TypeError ? '파일 연결을 확인해 주세요.'
+        : error instanceof Error ? error.message : '운전 자료를 확인해 주세요.'
+      setStatus({ phase: 'failed', reason })
+    })
+    return () => controller.abort()
+  }, [attempt])
   return (
     <main>
-      <header>
-        <strong>
-          <svg aria-hidden="true" width="34" height="32" viewBox="0 0 34 32" fill="none">
-            <path d="M1 18h7l5-12 7 20 5-12h8" stroke="currentColor" strokeWidth="3.5" />
-          </svg>
-          SignalForge
-        </strong>
-        <span className="stage">STEP 14 · 개발 환경</span>
-      </header>
-      <section aria-labelledby="title">
-        <small>전력 자립 시뮬레이터</small>
-        <h1 id="title">정전이 이어지면 필수 전력을 <br />얼마나 오래 공급할 수 있을까?</h1>
-        <p>가상 구역 안의 군부대, 종합병원, 고등학교를 대상으로 같은 정전 일정과 초기 연료량에서 세 가지 운전 방식을 비교합니다.</p>
-      </section>
-      <ConditionList />
-      <footer>현재는 운전 조건만 소개합니다. 지도와 시간별 결과는 아직 연결하지 않았습니다.</footer>
+      <Header />
+      {status.phase === 'ready' ? <Screen data={status.data} /> :
+        <div className="notice">
+          {status.phase === 'loading' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :
+            <div role="alert">
+              <h2>비교 결과를 표시할 수 없습니다.</h2>
+              <p>{status.reason}</p>
+              <button onClick={() => { setStatus({ phase: 'loading' }); setAttempt(n => n + 1) }}>다시 시도</button>
+            </div>}
+        </div>}
     </main>
   )
 }

@@ -10,17 +10,19 @@
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
-현재는 세 운전 조건을 설명하는 시작 화면과 v1 명세 검사를 제공한다. 아래 내용은 결과 연결 단계의 기준이다.
+현재 [STEP 14-3](steps/14-3/README.md)은 연속 정전의 A·B1을 화면에 연결한다. 현재 시각은 React 상태 한 개로 관리한다. 나머지 사례와 정식 지도, 재생 제어는 아래 확장 설계를 따른다.
 
 ## 결과를 읽는 순서
 
-1. 공개가 확인된 결과는 `web/public/data/simulation.v1.json`에 배치한다. 현재는 이 경로에 데이터를 넣지 않는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
-2. `web/src/simulation/load.ts`에서 경로를 Vite의 `import.meta.env.BASE_URL` 기준으로 구성한다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
+1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v1.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
+2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
 3. `state.ts`의 reducer가 사례, 비교 조건, 경과 시간과 표시 상태를 관리한다. 사례를 바꾸면 0시간에서 멈춘다. 조건이나 테마가 바뀌면 현재 시점을 유지한다.
 4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
 5. `map/DistrictMap.tsx`는 가상 지도 인스턴스와 카메라를 보존한다. 주야간 토글은 색상에만 영향을 준다. 상세 대시보드는 후속 범위다.
 
-## v1 데이터 기준
+## 전체 v1 데이터 기준
+
+아래 내용은 계산 환경의 명세다. 공개본은 별도의 `comparison-1.0` 형식이며 [검증 코드](../web/src/simulation/comparison.ts)에서 읽는 필드를 제한한다.
 
 `schema_version`은 `1.0`이다. `source_commit`은 계산 기준 버전의 식별자다. `settings`에 공통 조건, `cases`에 사례별 입력과 결과가 있다. 검증한 파일은 계산 환경에서 전달하며 개인 경로나 비공개 주소를 포함하지 않는다.
 

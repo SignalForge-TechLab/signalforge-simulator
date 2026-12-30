@@ -41,5 +41,5 @@ web/public/*
 !web/public/map/
 web/public/data/*
 web/public/map/*
-!web/public/data/.gitkeep
+!web/public/data/comparison.v1.json
 !web/public/map/.gitkeep
