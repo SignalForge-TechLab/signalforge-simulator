@@ -1,6 +1,6 @@
 # 공개 자료와 출처
 
-[v1 명세](contracts/simulation.v1.schema.json)는 계산 환경의 전체 형식을 설명합니다. STEP 14-3에서는 연속 정전 가정의 두 조건만 [웹용 결과](web/public/data/comparison.v1.json)로 공유합니다. 원본 CSV, 노트북, 계산 저장소 이력과 실제 시설 위치는 포함하지 않습니다.
+[v1 명세](contracts/simulation.v1.schema.json)는 계산 환경의 전체 형식을 설명합니다. STEP 14-3과 14-4에서는 연속 정전 가정의 두 조건만 [웹용 결과](web/public/data/comparison.v1.json)로 공유합니다. 원본 CSV, 노트북, 계산 저장소 이력과 실제 시설 위치는 포함하지 않습니다.
 
 - 실험 1개, 공통 수요 168행, A와 B1의 운전 결과 각 168행입니다. 시간별 시설 수요는 아래 BDG2의 가공 자료로, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 적용합니다. 복제하거나 가공해 공유할 때 저작자, 출처, 변경 및 동일조건 표시를 유지하세요.
 - 파일의 `sources`에 원저작자, 원자료 링크와 가공 정보를 기록했습니다. 오른쪽 위 정보 버튼에서도 확인할 수 있습니다. 이 화면의 일정은 가정한 연속 정전으로, Energy Map의 관측 행이 들어 있지 않습니다.
@@ -12,7 +12,9 @@
 | 가상 시설의 수요 | [Miller 외, Building Data Genome Project 2](https://doi.org/10.1038/s41597-020-00712-x)의 병원과 학교 시각별 값을 선별·정규화하고 가상 평균 수요에 맞춥니다. [원자료 이용 조건](https://github.com/buds-lab/building-data-genome-project-2/blob/9b97ccbe90096aff42ed4fd6493bf7ae692d7118/LICENSE)에 따라 해당 파생 수요 자료를 공유할 때 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 명시합니다. |
 | 태양광 | [한국서부발전 태양광 발전 현황](https://www.data.go.kr/data/15025486/fileData.do)의 2023-06-30 파일에서 대표일을 선정하고 가상 설비 용량에 맞게 환산합니다. |
 | 발전기 | [Generac MD400 사양서](https://www.generac.com/globalassets/products/business/stationary-generators/diesel-industrial-generators/spec-sheets/md400-400kw-diesel-generator-mps-specsheet.pdf#page=5)의 부하별 연료 소비량을 참고합니다. 제조사 사양과 가상 운전 가정을 구분합니다. |
-| 지도 | 팀의 가상 구역 시안에서 도로와 건물을 직접 그린 [배경](web/src/map/district.webp)입니다. 외부 지도 타일과 실세계 좌표를 포함하지 않습니다. |
+| 지도 | [직접 생성한 도면](web/src/map/geometry.ts)을 가상 원점에 배치합니다. 외부 타일과 실제 시설 위치는 사용하지 않습니다. WebGL을 사용할 수 없을 때는 팀의 [기존 그림](web/src/map/district.webp)을 표시합니다. |
+| 지도 도구 | MapLibre GL JS의 설치 버전에 포함된 LICENSE.txt를 [출처 대화상자](web/src/components/Header.tsx)에 연결해 빌드에 동봉합니다. |
+| 시설 설명 | 군부대 500명, 종합병원 300병상, 대피소로 쓰는 고등학교 한 곳은 실험에서 정한 가정입니다. 시간별 수요와 일 최대값은 같은 웹용 결과에서 읽습니다. |
 
 ## 결과 파일이나 지도 자산을 추가·갱신할 때
 

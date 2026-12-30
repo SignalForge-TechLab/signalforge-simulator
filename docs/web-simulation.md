@@ -10,15 +10,15 @@
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
-현재 [STEP 14-3](steps/14-3/README.md)은 연속 정전의 A·B1을 화면에 연결한다. 현재 시각은 React 상태 한 개로 관리한다. 나머지 사례와 정식 지도, 재생 제어는 아래 확장 설계를 따른다.
+[STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. 나머지 사례와 자동 재생은 후속 범위다.
 
 ## 결과를 읽는 순서
 
 1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v1.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
 2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
-3. `state.ts`의 reducer가 사례, 비교 조건, 경과 시간과 표시 상태를 관리한다. 사례를 바꾸면 0시간에서 멈춘다. 조건이나 테마가 바뀌면 현재 시점을 유지한다.
+3. [App.tsx](../web/src/App.tsx)의 Screen이 경과 시간을 관리한다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
 4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
-5. `map/DistrictMap.tsx`는 가상 지도 인스턴스와 카메라를 보존한다. 주야간 토글은 색상에만 영향을 준다. 상세 대시보드는 후속 범위다.
+5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 화면·도면 색과 조명만 변경한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 B1 공급원별 전력량을 표시한다.
 
 ## 전체 v1 데이터 기준
 

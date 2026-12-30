@@ -6,6 +6,7 @@ import { selectHour } from './simulation/selectors'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
 import { Header } from './components/Header'
+import type { Theme } from './map/sites'
 import { District } from './map/District'
 
 type Status =
@@ -13,14 +14,14 @@ type Status =
   | { phase: 'failed'; reason: string }
   | { phase: 'ready'; data: Comparison }
 
-function Screen({ data }: { data: Comparison }) {
+function Screen({ data, theme }: { data: Comparison; theme: Theme }) {
   // 좌우 결과와 시설 레이블은 모두 같은 경과 시각을 조회한다.
   const [elapsed, setElapsed] = useState(24)
   const view = selectHour(data, elapsed)
   return (
     <>
       <div className="scene">
-        <District loads={view.demand.facilities_kw} />
+        <District data={data} view={view} theme={theme} />
         <ComparisonPanel data={data} view={view} />
       </div>
       <Timeline elapsed={elapsed} total={data.hours} setElapsed={setElapsed} />
@@ -29,6 +30,16 @@ function Screen({ data }: { data: Comparison }) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    try { return localStorage.getItem('signalforge.theme') === 'night' ? 'night' : 'day' }
+    catch { return 'day' }
+  })
+  function toggleTheme() {
+    const next = theme === 'day' ? 'night' : 'day'
+    setTheme(next)
+    try { localStorage.setItem('signalforge.theme', next) }
+    catch { /* 저장을 제한한 브라우저에서도 탭을 닫을 때까지 선택을 유지한다. */ }
+  }
   const [status, setStatus] = useState<Status>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -45,9 +56,9 @@ export default function App() {
     return () => controller.abort()
   }, [attempt])
   return (
-    <main>
-      <Header />
-      {status.phase === 'ready' ? <Screen data={status.data} /> :
+    <main data-theme={theme}>
+      <Header night={theme === 'night'} toggle={toggleTheme} />
+      {status.phase === 'ready' ? <Screen data={status.data} theme={theme} /> :
         <div className="notice">
           {status.phase === 'loading' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :
             <div role="alert">

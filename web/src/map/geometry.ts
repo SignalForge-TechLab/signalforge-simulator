@@ -1,0 +1,198 @@
+import type { FeatureCollection, Polygon } from 'geojson'
+import { paints, type Paint } from './palette.ts'
+import { lngLat, sites, type SiteId, type XY } from './sites.ts'
+
+type Shape = {
+  kind: 'land' | 'shadow' | 'solid' | 'site'
+  day: string
+  night: string
+  bottom: number
+  top: number
+  site?: SiteId
+}
+
+// 가상 평면도를 GeoJSON으로 생성한다. 외부 타일, 좌표 파일, 난수 시드가 필요 없다.
+export function makeDistrict(): FeatureCollection<Polygon, Shape> {
+  const shapes: FeatureCollection<Polygon, Shape> = { type: 'FeatureCollection', features: [] }
+  let site: SiteId | undefined
+
+  function shape(points: XY[], paint: Paint, top = 0, bottom = 0, kind?: Shape['kind']) {
+    const [day, night] = paints[paint]
+    const ring = points.map(lngLat)
+    ring.push(ring[0]!)
+    shapes.features.push({
+      type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
+      properties: { day, night, top, bottom, site, kind: kind ?? (top ? 'solid' : 'land') },
+    })
+  }
+
+  // 모든 사각형은 중심과 폭, 깊이로 지정한다. 윗면의 고도가 있으면 입체 도형이다.
+  const box = (x: number, y: number, w: number, d: number): XY[] => [
+    [x-w/2, y-d/2], [x+w/2, y-d/2], [x+w/2, y+d/2], [x-w/2, y+d/2],
+  ]
+  function rect(x: number, y: number, w: number, d: number, paint: Paint, top = 0, bottom = 0) {
+    shape(box(x, y, w, d), paint, top, bottom)
+  }
+  function round(x: number, y: number, radius: number, length = 0, n = 24): XY[] {
+    return Array.from({ length: n }, (_, i) => {
+      const angle = (i + .5) * 2 * Math.PI / n
+      const half = Math.cos(angle) > 0 ? length/2 : -length/2
+      return [x + half + radius * Math.cos(angle), y + radius * Math.sin(angle)]
+    })
+  }
+  function tree(x: number, y: number, i: number) {
+    const r = 2.8 + (i % 4) * .4
+    shape(round(x+2, y-2, r+.6, 0, 8), 'shadow', 0, 0, 'shadow')
+    rect(x, y, 1.4, 1.4, 'wood', 3)
+    shape(round(x, y, r, 0, 8), i % 3 ? 'tree' : 'leaf', r+2.4, 2)
+    shape(round(x, y, r*.71, 0, 8), i % 3 ? 'leaf' : 'lightLeaf', r+3.9, r+2.4)
+  }
+  function building(x: number, y: number, w: number, d: number, floors: number, roof: Paint) {
+    const h = floors * 4
+    shape(box(x + h*.31, y - h*.28, w + h*.46, d + h*.47), 'shadow', 0, 0, 'shadow')
+    const wall = site ? 'roof' : 'urban'
+    // 창문만 벽보다 조금 돌출시켜 회전했을 때도 층이 보이게 한다.
+    const glass = !site ? 'urbanGlass' : site === 'hospital' ? 'glass' : 'panes'
+    for (let f = 0; f < floors; f++) {
+      rect(x, y, w, d, wall, f*4+1.3, f*4)
+      rect(x, y, w, d, glass, f*4+4, f*4+1.3)
+    }
+    if (site) {
+      for (let j = 6; j < w - 2; j += 7) rect(x-w/2+j, y, 1.3, d+.72, 'roof', h)
+      for (let j = 6; j < d - 2; j += 7) rect(x, y-d/2+j, w+.72, 1.2, 'roof', h)
+    }
+    rect(x, y, w+1, d+1, roof, h+1.2, h)
+    rect(x+w*.32, y+d*.24, w*.18, d*.25, 'trim', h+2.6, h+1.2)
+    return h+1.2
+  }
+
+  // 강과 산책로, 주변 시가지. 주 시설과 구분되도록 주변 건물은 무채색으로 그린다.
+  rect(0, 240, 3300, 114, 'park')
+  rect(0, 240, 3300, 87, 'water')
+  for (let i=0; i<100; i++) rect((i*113 % 1280)-640, 201+i*31%78, 6+(i%7)*2, .65, 'wave')
+  for (const y of [-492, -328, -164, 0, 164, 328, 492, 656, 820]) {
+    rect(0, y, 3200, 24, 'curb')
+    rect(0, y, 3200, 17, 'road')
+    rect(0, y, 3200, .8, 'stripe')
+  }
+  for (let x=-1000; x<=1000; x+=200) {
+    rect(x, 0, 23, 2800, 'curb')
+    rect(x, 0, 17, 2800, 'road')
+    rect(x, 0, .8, 2800, 'stripe')
+  }
+  for (let col=-4; col<=3; col++) {
+    for (let row=-3; row<=4; row++) {
+      const x = col*200+100, y = row*164+82
+      if (row === 1 || (Math.abs(x) === 100 && Math.abs(y) === 82)) continue
+      const park = (col + row) % 5 === 0 || (row === -2 && col === -1)
+      rect(x, y, 174, 138, park ? 'lawn' : 'lot')
+      if (park) {
+        rect(x, y, 174, 5, 'curb')
+        rect(x, y, 6, 138, 'curb')
+        for (let i=0; i<54; i++) tree(x-80+i*33%160, y-63+i*59%126, i)
+      } else {
+        for (let n=0; n<6; n++) {
+          const code = Math.abs(row*19 + col*7 + n*5)
+          const a = x + ((n%3)-1)*55, b = y + (n<3 ? -32 : 32)
+          building(a, b, 31+code%11, 32+code%19, 2+(code*3)%4, code%2 ? 'urban' : 'roof')
+        }
+        for (let i=0; i<10; i++) tree(x-76+i*16, y+60, i)
+      }
+    }
+  }
+  for (const x of [-200, 0, 200]) {
+    for (const y of [-164, 0, 164]) {
+      rect(x, y, 17, 17, 'road')
+      for (const sign of [-1, 1]) {
+        for (let i=-6; i<=6; i+=2) {
+          rect(x+i, y+sign*12, 1, 4, 'stripe')
+          rect(x+sign*12, y+i, 4, 1, 'stripe')
+        }
+        for (let i=20; i<80; i+=10) {
+          rect(x+4*sign, y+sign*i, .45, 5, 'stripe')
+          rect(x+sign*i, y-4*sign, 5, .45, 'stripe')
+        }
+        const tone = (x+y*2+sign) % 3 ? 'trim' : 'warm'
+        rect(x+sign*36, y+sign*5.8, 5, 2.3, tone, 1.8)
+        rect(x-sign*6, y+sign*52, 2.2, 5, 'roof', 1.8)
+      }
+    }
+  }
+  function campus(id: SiteId, paint: Paint) {
+    site = id
+    const [x, y] = sites[id].center
+    shape(box(x, y, 175, 139), id, 0, 0, 'site')
+    rect(x, y, 174, 138, paint)
+    rect(x, y, 160, 4, 'lot')
+    rect(x, y, 6, 138, 'lot')
+    for (const sign of [-1, 1]) {
+      for (let i=0; i<13; i++) if (i !== 6) tree(x - 75 + i*12.5, y + sign*65, i)
+      for (let i=0; i<9; i++) if (i !== 4) tree(x + sign*82, y - 53 + i*13, i)
+    }
+  }
+
+  campus('military', 'lawn')
+  for (const x of [-150,-100,-50]) {
+    rect(x, 115, 46, 40, 'lot')
+    building(x, 116, 39, 25, x === -100 ? 4 : 3, 'greenRoof')
+  }
+  rect(-100, 73, 150, 14, 'curb')
+  for (const x of [-150,-100]) building(x, 47, 39, 24, 2, 'greenRoof')
+  rect(-49, 46, 44, 33, 'tree')
+  shape(round(-49, 46, 14), 'stripe')
+  shape(round(-49, 46, 13), 'tree')
+  rect(-49, 46, 11, 2, 'stripe')
+  for (const x of [-54,-44]) rect(x, 46, 2, 13, 'stripe')
+
+  campus('hospital', 'lot')
+  rect(100, 74, 152, 11, 'trim')
+  rect(100, 45, 24, 60, 'trim')
+  const mainRoof = building(100, 112, 111, 34, 8, 'roof')
+  rect(100, 112, 24, 7, 'red', mainRoof+.6, mainRoof)
+  rect(100, 112, 7, 24, 'red', mainRoof+.7, mainRoof)
+  building(53, 61, 47, 42, 4, 'roof')
+  building(146, 60, 38, 50, 5, 'roof')
+  building(102, 71, 38, 27, 2, 'roof')
+  rect(102, 52, 29, 13, 'glass', 5, 4)
+  for (const x of [94, 106]) {
+    rect(x, 36, 5, 9, 'roof', 3)
+    rect(x, 36, 5, 2, 'red', 3.5, 3)
+  }
+
+  campus('high_school', 'lot')
+  building(-100, -39, 128, 23, 4, 'blueRoof')
+  building(-156, -83, 23, 54, 3, 'blueRoof')
+  // 트랙은 실제 경기장 규격을 가정하지 않는 도면용 상징이다.
+  for (let lane=0; lane<4; lane++) {
+    const r = 36-lane*2
+    shape(round(-84, -99, r, 44, 40), 'track')
+    shape(round(-84, -99, r-.55, 44, 40), 'trackLine')
+  }
+  shape(round(-84, -99, 28, 44, 40), 'court')
+  rect(-84, -99, 77, 37, 'stripe')
+  rect(-84, -99, 75, 35, 'court')
+  shape(round(-84, -99, 8), 'stripe')
+  shape(round(-84, -99, 7), 'court')
+  rect(-84, -99, 1, 36, 'stripe')
+  for (const sign of [-1, 1]) {
+    rect(-84+sign*33, -99, 10, 19, 'stripe')
+    rect(-84+sign*33.5, -99, 9, 17, 'court')
+  }
+
+  campus('energy', 'lawn')
+  rect(101, -82, 146, 111, 'lot')
+  for (const x of [54,104]) {
+    for (const y of [-43,-69,-95,-121]) {
+      rect(x+2, y-2, 45, 20, 'trim')
+      rect(x, y, 44, 19, 'panel', 4)
+      for (let i=-18; i<=18; i+=6) rect(x+i, y, .45, 19, 'cell', 4.24, 4)
+      for (const d of [-4, 4]) rect(x, y+d, 44, .48, 'cell', 4.32, 4)
+    }
+  }
+  for (const y of [-47,-82,-117]) {
+    rect(151, y, 31, 20, 'roof', 10)
+    rect(151, y, 21, 13, 'trim', 11, 10)
+    rect(161, y-10, 6, .8, 'warm', 7)
+  }
+  return shapes
+}
