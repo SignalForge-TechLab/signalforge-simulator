@@ -28,7 +28,7 @@ try {
       const button = event.target.closest('.map-mode button')
       if (!button) return
       const start = event.timeStamp
-      const mode = button.textContent
+      const mode = button.textContent === 'B' ? 'B1' : button.textContent
       const off = mode === 'A'
       const observer = new MutationObserver(() => {
         if (district.dataset.mode !== mode || district.dataset.supply !== (off ? 'off' : 'full') ||

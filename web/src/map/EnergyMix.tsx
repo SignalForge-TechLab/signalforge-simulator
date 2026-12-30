@@ -1,3 +1,4 @@
+import { configuration } from '../simulation/selectors'
 import { Icon } from '../components/Icon'
 import { tolerance } from '../simulation/comparison'
 import type { SelectedRun } from '../simulation/selectors'
@@ -12,9 +13,9 @@ export function EnergyMix({ run, power, open }: Props) {
   const clock = (n: number) => String(n % 24).padStart(2, '0')
   return (
     <button className="mix" onClick={open}
-      aria-label={run.mode + ' 시설 공급 ' + kw(delivered) + ' kW · ' + percent + ' · 공급원과 충전량 상세 열기'}>
+      aria-label={configuration(run.mode) + ' 시설 공급 ' + kw(delivered) + ' kW · ' + percent + ' · 공급원과 충전량 상세 열기'}>
       <span className="mix-heading">
-        <b><Icon name="flow" size={15} />시설 전력 흐름 · {run.mode}<Icon name="right" size={13}/></b>
+        <b><Icon name="flow" size={15} />시설 전력 흐름 · {configuration(run.mode)}<Icon name="right" size={13}/></b>
         <span>{t}~{t + 1}시간 <span>({clock(t)}~{clock(t+1)}시 평균)</span></span>
       </span>
       <span className="mix-cells">

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { experiments, type CaseId, type Scenario } from '../simulation/comparison'
-import { gridPeriods, modeTitles, type HourView } from '../simulation/selectors'
+import { configuration, chargingRule, gridPeriods, modeTitles, type HourView } from '../simulation/selectors'
 import { axisLimit, linePath, metrics, trend, type Metric } from '../simulation/trends'
 import { Icon } from './Icon'
 import '../styles/trends.css'
@@ -40,7 +40,7 @@ function Plot({ data, id, view, onSeek }: Props) {
   const overlap = runs[0]!.values?.every((v, i) => v === runs[1]!.values?.[i])
   const current = interval ? index + '~' + (index + 1) + 'h' : elapsed + 'h'
   return <>
-    <div className="trend-desc">{experiments[id].name} · 초기 연료 {data.fuel_hours}시간분 · 총 정전 {data.outage_hours}시간</div>
+    <div className="trend-desc">{experiments[id].name} · 초기 연료 {data.fuel_hours}시간분 · 총 정전 {data.outage_hours}시간{right.mode !== 'A' && ' · B 충전 ' + chargingRule[right.mode]}</div>
     <div className="metric-buttons" role="group" aria-label="비교 지표">
       {(Object.keys(metrics) as Metric[]).map(key =>
         <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>
@@ -49,7 +49,7 @@ function Plot({ data, id, view, onSeek }: Props) {
     </div>
     <div className="trend-values">
       {runs.map(({ mode, values }) => <div className={'series ' + mode} key={mode}>
-        <span><i />{mode} · {modeTitles[mode]}</span>
+        <span><i />{configuration(mode)} · {modeTitles[mode]}</span>
         <strong>{values ? number.format(values[cursor]!) : '미사용'} {values && <small>{unit}</small>}</strong>
       </div>)}
     </div>

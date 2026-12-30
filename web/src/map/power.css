@@ -16,19 +16,21 @@
 .power-lines { color: var(--light); overflow: hidden; }
 .wire, .feed { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .bed { stroke: var(--wire-edge); stroke-width: 5px; }
-.shine { stroke: var(--shine); stroke-width: 9px; opacity: .42; filter: blur(4px); }
+/* 움직이는 경로에 blur를 걸면 전체 경계 상자가 매 프레임 필터 대상이 된다.
+   넓고 옅은 외곽선과 좁고 밝은 코어를 겹쳐 광점과 야간 후광을 유지한다. */
+.shine { stroke: var(--shine); stroke-width: 10px; opacity: .20; }
 .core { stroke: var(--wire); stroke-width: 2px; }
 .pulse { stroke-dasharray: .1 43.9; animation: electricity 1.12s linear infinite; }
 @keyframes electricity { to { stroke-dashoffset: -44; } }
-.bloom { stroke: var(--shine); stroke-width: 12px; filter: blur(3px); }
+.bloom { stroke: var(--shine); stroke-width: 11px; opacity: .48; }
 .bead { stroke: var(--bead); stroke-width: 5px; }
 .junction, .node { fill: #fff; stroke: var(--wire); stroke-width: 2; }
 .ring { fill: var(--shine); stroke: #fff; stroke-width: 1.7; }
 .halo { fill: none; stroke: var(--light); stroke-width: 1.7; }
 .pool { opacity: .35; }
 [data-lighting=night] .pool { opacity: .85; }
-[data-lighting=night] .shine { opacity: .88; }
-[data-lighting=night] .bloom { stroke: var(--light); opacity: .96; }
+[data-lighting=night] .shine { opacity: .37; }
+[data-lighting=night] .bloom { stroke: var(--light); opacity: .59; }
 [data-lighting=night] .aura { filter: drop-shadow(0 0 10px var(--shine)); }
 [data-supply=partial] .pulse { animation-duration: 2s; }
 [data-supply=partial] .pool { opacity: .27; }

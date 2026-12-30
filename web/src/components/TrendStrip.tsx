@@ -1,5 +1,5 @@
 import type { Scenario } from '../simulation/comparison'
-import { gridPeriods, pairs, type Selection } from '../simulation/selectors'
+import { configuration, gridPeriods, pairs, type Selection } from '../simulation/selectors'
 import { axisLimit, linePath, metrics, trend, type Metric } from '../simulation/trends'
 import { kw } from '../map/power'
 
@@ -23,7 +23,7 @@ export function TrendStrip({ data, current, onSeek, metric, onMetric }: Props) {
         {Object.entries(metrics).map(([k, option]) => <option key={k} value={k}>{option.name}</option>)}
       </select>
       {runs.map(({mode, values}) => <span key={mode} className={'trace ' + mode}>
-        {mode} {values ? kw(values[cursor]!) + ' ' + unit : '미사용'}</span>)}
+        {configuration(mode)} {values ? kw(values[cursor]!) + ' ' + unit : '미사용'}</span>)}
       <small>정전</small>
     </div>
     <div className="strip-body">

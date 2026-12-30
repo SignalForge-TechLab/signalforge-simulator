@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { mapClock, mapSupply, powerFlow, kw } from '../src/map/power.ts'
 import { tone } from '../src/map/palette.ts'
-import { framing, navigation, boundCenter } from '../src/map/camera.ts'
+import { circumference, sites, lngLat } from '../src/map/sites.ts'
+import { framing, navigation, boundCenter, constrainCamera, zoomLimits, blockCenter } from '../src/map/camera.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 import { tolerance } from '../src/simulation/comparison.ts'
 
@@ -126,4 +127,48 @@ test('혼합색은 부하에 보낸 전력에만 비례하며 충전량에 영�
   assert.equal(mixed.blend,'rgb(235,188,66)')
   assert.equal(mixed.blend,powerFlow({...row, ess_kwh:0, generator_kwh:100, pv_direct_kwh:300, pv_charge_kwh:20}).blend)
   assert.equal(powerFlow(selectHour(cases.CONT168_FULL,36).B1.flow).blend,undefined)
+})
+
+test('기울기·방향·화면 너비에 따라 도면 끝과 한 블록의 최대 배율을 함께 제한한다', () => {
+  for (const [w,h,left] of [[1440,726,399],[390,353,0],[320,330,0],[1024,608,328],[1920,906,399],[2560,906,399]]) {
+    const home = framing(w,h,left)
+    const box = navigation(w,h,home)
+    const ox = (w + left - home.padding.right) / 2
+    const oy = (h + home.padding.top - home.padding.bottom) / 2
+    for (const pitch of [0,40,47,50]) for (const bearing of [-156,-90,-21,0,24,69,137]) {
+      const { minZoom, maxZoom } = zoomLimits(box,pitch,bearing)
+      assert.ok(maxZoom > minZoom)
+      const p = pitch * Math.PI / 180, b = bearing * Math.PI / 180
+      const scale = 512 * 2 ** maxZoom / circumference
+      // 최대 확대에서 부지의 네 꼭짓점과 병원 지붕을 직접 화면에 투영해 잘림을 검사한다.
+      for (const [dx,dy,z] of [[87.5,69.5,0],[-87.5,69.5,0],[-87.5,-69.5,0],[87.5,-69.5,0],
+        [56,48,35],[-56,48,35],[56,12,35],[-56,12,35]]) {
+        const x = (dx * Math.cos(b) - dy * Math.sin(b)) * scale
+        const y = (dx * Math.sin(b) + dy * Math.cos(b)) * scale
+        const ratio = 1 + (y * Math.sin(p) - z * scale * Math.cos(p)) / (1.5*h)
+        const sx = ox + x / ratio, sy = oy - (y * Math.cos(p) + z * scale * Math.sin(p)) / ratio
+        assert.ok(sx > left && sx < w - home.padding.right)
+        assert.ok(sy > (left ? 65 : 45) && sy < h - (left ? home.padding.bottom + 26 : 78))
+      }
+      for (const lng of [-2,2]) for (const lat of [-1,1]) for (const zoom of [0,home.zoom,24]) {
+        const view = constrainCamera(box,{center:{lng,lat},pitch,bearing,zoom})
+        assert.ok(view.zoom >= minZoom && view.zoom <= maxZoom)
+        const [cx,cy] = view.center.map(v=>v*circumference/360)
+        const unit = circumference/(512 * 2 ** view.zoom)
+        for (const y of [-oy,h-oy]) for (const x of [-ox,w-ox]) {
+          const k = 1 + y * Math.tan(p) / (1.5*h)
+          const u = x*unit/k, v = -y*unit/(k*Math.cos(p))
+          assert.ok(Math.abs(cx + u*Math.cos(b) + v*Math.sin(b)) <= 1800.01)
+          assert.ok(Math.abs(cy - u*Math.sin(b) + v*Math.cos(b)) <= 1800.01)
+        }
+      }
+    }
+  }
+})
+
+test('중앙 네 부지는 가까운 블록으로 정렬하고 외곽은 이동한 위치를 유지한다', () => {
+  const focus = ([x,y]) => blockCenter({ lng: x * 360/circumference, lat: y * 360/circumference })
+  for (const site of Object.values(sites)) assert.deepEqual(focus(site.center), lngLat(site.center))
+  assert.deepEqual(focus([0,0]),lngLat(sites.hospital.center))
+  assert.equal(focus([240,0]),undefined)
 })

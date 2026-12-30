@@ -6,7 +6,7 @@ import type { Scenario } from '../simulation/comparison'
 import type { HourView } from '../simulation/selectors'
 import { EnergyMix } from './EnergyMix'
 import { SiteDetail } from './SiteDetail'
-import { boundCenter, framing, navigation } from './camera'
+import { blockCenter, constrainCamera, framing, navigation, zoomLimits } from './camera'
 import { isSite, lngLat, siteIds, sites, type SiteId } from './sites'
 import { mapStyle, outline, setPalette } from './style'
 import { ImpactIntro } from './ImpactIntro'
@@ -82,19 +82,22 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
       const initial = camera(element, panel)
       homeView.current = initial
       let bounds = navigation(element.clientWidth, element.clientHeight, initial)
+      const limits = zoomLimits(bounds, initial.pitch, initial.bearing)
       const instance = new MapLibre({
         container: element, style: mapStyle(theme, power.state, gridOn, daylight,
           matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : 0), center: initial.center,
         pitch: initial.pitch, bearing: initial.bearing, zoom: initial.zoom,
-        minZoom: bounds.minZoom, maxZoom: 21, maxPitch: 60, renderWorldCopies: false,
+        minZoom: limits.minZoom, maxZoom: limits.maxZoom, maxPitch: 50, renderWorldCopies: false,
         attributionControl: false, trackResize: false,
         // 고해상도 화면에서도 3D 지도와 MSAA 버퍼 크기를 제한한다.
         pixelRatio: Math.min(window.devicePixelRatio, 1.5),
         canvasContextAttributes: { antialias: true },
         dragPan: true, scrollZoom: true, touchZoomRotate: true, touchPitch: false,
-        transformCameraUpdate: ({ center, zoom }) => ({
-          center: new LngLat(...boundCenter(bounds, zoom, center.lng, center.lat)),
-        }),
+        // 휠·핀치·키보드·버튼과 관성 이동이 모두 이 경계를 거친다.
+        transformCameraUpdate: camera => {
+          const { center, zoom } = constrainCamera(bounds, camera)
+          return { center: new LngLat(...center), zoom }
+        },
       })
       map = instance
       instance.touchZoomRotate.disableRotation()
@@ -109,7 +112,28 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
         alignPins(instance, pins.current)
         if (previous.current) previous.current.getAnimations().forEach(a => a.cancel())
       })
-      instance.on('pitchend', () => setFlat(instance.getPitch() < 1))
+      // 입력 자체의 상·하한도 맞춰서 경계에서 휠을 반대로 굴릴 때 즉시 반응하게 한다.
+      function updateLimits() {
+        const { minZoom, maxZoom } = zoomLimits(bounds, instance.getPitch(), instance.getBearing())
+        if (minZoom > instance.getMaxZoom()) instance.setMaxZoom(maxZoom)
+        instance.setMinZoom(minZoom)
+        instance.setMaxZoom(maxZoom)
+      }
+      instance.on('rotateend', updateLimits)
+      instance.on('pitchend', () => {
+        updateLimits()
+        setFlat(instance.getPitch() < 1)
+      })
+      instance.on('zoomend', () => {
+        if (Math.abs(instance.getZoom() - instance.getMaxZoom()) > .001) return
+        const current = instance.getCenter()
+        const center = blockCenter(current)
+        if (!center || current.distanceTo(new LngLat(...center)) < .1) return
+        // 줌 종료 이벤트가 모두 처리된 다음에만 정렬해 드래그 중의 튕김을 막는다.
+        queueMicrotask(() => {
+          if (!disposed && !instance.isMoving()) instance.easeTo({ center, duration: 180 })
+        })
+      })
       instance.on('click', event => {
         if (!mapRef.current || overviewRef.current) return
         // 지붕이 다른 부지 위에 투영돼도 먼저 보이는 건물을 우선 선택한다.
@@ -132,7 +156,7 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
         const home = Math.abs(instance.getBearing() - last.bearing) < .01
         bounds = navigation(element.clientWidth, element.clientHeight, next)
         instance.resize()
-        instance.setMinZoom(bounds.minZoom)
+        updateLimits()
         instance.jumpTo({ padding: next.padding, zoom, ...(home ? { bearing: next.bearing } : {}) })
         alignPins(instance, pins.current)
         last = next
@@ -209,8 +233,10 @@ export function District({ running, frameMs, data, view, lighting, onSeek }: Pro
   function control(action: Action) {
     const map = mapRef.current
     if (!map || !homeView.current) return
+    const nextZoom = Math.min(map.getZoom() + .65, map.getMaxZoom())
+    const target = nextZoom === map.getMaxZoom() ? blockCenter(map.getCenter()) : undefined
     const changes = {
-      plus: { zoom: map.getZoom() + .65 },
+      plus: { zoom: nextZoom, ...(target ? { center: target } : {}) },
       minus: { zoom: map.getZoom() - .65 },
       rotate: { bearing: map.getBearing() + 45 },
       tilt: { pitch: flat ? 47 : 0 },
@@ -290,7 +316,8 @@ function alignPins(map: Map, pins: Partial<Record<SiteId, HTMLButtonElement>>) {
     const pin = pins[id]
     if (!pin) continue
     const { x, y } = map.project(lngLat(sites[id].center))
-    pin.hidden = x < left || x > width || y < 0 || y > height
+    // 화면 가장자리에서는 카드에 가려진 반쪽 이름표를 남기지 않는다.
+    pin.hidden = x < left + 20 || x > width - 20 || y < 0 || y > height
     if (pin.hidden) continue
     // 근접한 표식은 수요 숫자를 먼저 줄이고, 이름까지 겹치는 경우에만 아이콘으로 표시한다.
     const near = (gap: number) => drawn.some(p => Math.abs(p.x - x) < gap && Math.abs(p.y - y) < (small ? 37 : 43))

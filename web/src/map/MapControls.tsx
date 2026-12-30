@@ -1,3 +1,4 @@
+import { configuration } from '../simulation/selectors'
 import { Icon } from '../components/Icon'
 import type { HourView } from '../simulation/selectors'
 import type { PowerFlow, MapClock } from './power'
@@ -20,8 +21,8 @@ export function MapControls({ view, clock, side, power, chooseSide }: Props) {
     <div className="map-mode">
       <span>구역 공급</span>
       <div role="group" aria-label="지도에 표시할 운전 조건">
-        {(['left', 'right'] as const).map(key => <button key={key} aria-pressed={side === key} title={view[key].mode + ' 조건을 지도에 표시'}
-          onClick={() => chooseSide(key)}>{view[key].mode}</button>)}
+        {(['left', 'right'] as const).map(key => <button key={key} aria-pressed={side === key} title={configuration(view[key].mode) + ' 조건을 지도에 표시'}
+          onClick={() => chooseSide(key)}>{configuration(view[key].mode)}</button>)}
       </div>
       <strong title="시설별 실제 배분을 알 수 없어 구역 전체 상태를 공통 표시합니다.">
         <i/>{power.label} {power.percent}

@@ -1,3 +1,4 @@
+import { configuration } from '../simulation/selectors'
 import type { Scenario } from '../simulation/comparison'
 import type { HourView, SelectedRun } from '../simulation/selectors'
 import { supplyMix, percentLabel } from '../simulation/mix'
@@ -63,7 +64,7 @@ function Supply({ view }: { view: HourView }) {
   return <>
     <table>
       <thead><tr><th scope="col">{index}~{index + 1}h · kWh</th>
-        <th scope="col">{left.mode}</th><th scope="col">{right.mode}</th></tr></thead>
+        <th scope="col">{configuration(left.mode)}</th><th scope="col">{configuration(right.mode)}</th></tr></thead>
       <tbody><tr><th scope="row">구역 공급률</th>
         <td>{percentLabel(left.flow)}</td><td>{percentLabel(right.flow)}</td></tr>{rows.map(([name, read]) =>
         <tr key={name}><th scope="row">{name}</th>

@@ -69,20 +69,28 @@ try {
   await page.keyboard.press('Escape')
   console.log('첫 부족과 공급 회복, 기간 결과 확인')
 
-  // 15가지 조합의 양 끝과 24시간에서 화면을 JSON 원래 행과 독립적으로 대조한다.
+  // 5개 정전 일정 × 허용되는 B 충전 방식의 8가지 조합을 5개 시점에서 화면을 JSON 원래 행과 독립적으로 대조한다.
   let count = 0
   for (const [id, data] of Object.entries(cases)) {
     await setCase(id)
     if (count > 0) {
       assert.equal(await time(), 0)
       assert.deepEqual(await page.locator('.result .mode').allTextContents(),
-        data.hours === data.outage_hours ? ['A', 'B1'] : ['B1', 'B2'])
+        ['A', 'B'])
     }
-    for (const [i, pair] of [['A', 'B1'], ['A', 'B2'], ['B1', 'B2']].entries()) {
+    const charge = page.locator('.pairs select')
+    const continuous = data.hours === data.outage_hours
+    assert.equal(await charge.isDisabled(), continuous)
+    assert.equal(await charge.inputValue(), 'A-B1')
+    assert.equal(await charge.locator('option').count(), continuous ? 1 : 2)
+    assert.deepEqual(await page.locator('.result .equipment').allTextContents(),
+      ['정전 + 예비 발전기', '정전 + 예비 발전기 + 태양광 + ESS'])
+    for (const source of continuous ? ['B1'] : ['B1','B2']) {
+      const pair = ['A',source]
       const before = await time()
-      await page.locator('.pairs button').nth(i).click()
+      if (!continuous) await charge.selectOption('A-' + source)
       assert.equal(await time(), before)
-      for (const t of [0, 24, data.hours]) {
+      for (const t of [0, 24, data.hours / 2, data.hours - 1, data.hours]) {
         await seek(t)
         const index = Math.min(t, data.hours - 1)
         const actual = await page.locator('.result').evaluateAll(items => items.map(el => [
@@ -97,7 +105,7 @@ try {
           const supplied = data.timeline[index].demand_kw - flow.unserved_kwh
           const stock = t ? series[t - 1].fuel_left_l : data.initial_fuel_l
           const soc = t ? series[t - 1].soc_kwh : data.conditions[mode].initial_soc_kwh
-          return [mode, Math.round(stock).toLocaleString('ko-KR') + ' L', format(stock) + ' L', missing ? format(flow.unserved_kwh) + ' kWh' : null,
+          return [mode === 'A' ? 'A' : 'B', Math.round(stock).toLocaleString('ko-KR') + ' L', format(stock) + ' L', missing ? format(flow.unserved_kwh) + ' kWh' : null,
             missing ? supplied > 1e-6 ? '부분 공급' : '공급 중단' : '정상 공급',
             mode === 'A' ? 'ESS 미사용' : format(soc) + ' kWh / ' + ess_capacity_kwh + ' kWh',
             Math.round(100 * stock / data.initial_fuel_l) + '%']
@@ -107,8 +115,8 @@ try {
       }
     }
   }
-  assert.equal(count, 45)
-  console.log('화면 45개 상태 · 운전 조건별 90건 일치')
+  assert.equal(count, 40)
+  console.log('화면 40개 상태 · 운전 조건별 80건 일치')
   await setCase('CONT168_FIRST72')
   assert.match(await page.innerText('.gain'), /5,581\.24/)
   await seek(71)
@@ -131,18 +139,19 @@ try {
   await page.waitForSelector('.play[aria-label="일시정지"]')
   await setCase('MAR2026')
   assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
-  assert.match(await page.innerText('.gain'), /2,002\.07/)
+  assert.match(await page.innerText('.gain'), /정전 중 공급률 차이/)
   await page.click('.play')
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await page.waitForSelector('.play[aria-label="재생"]')
   await seek(0)
+  await page.selectOption('.pairs select', 'A-B2')
   await page.click('.strip-switch')
   assert.equal(await page.locator('.periods').isVisible(),false)
   for(const type of ['fuel','soc','unserved','charging']) {
     await page.selectOption('.strip select',type)
     await page.fill('.strip input','44')
     assert.equal(await time(),44)
-    assert.equal(await page.locator('.strip-dot').count(),2)
+    assert.equal(await page.locator('.strip-dot').count(),['soc','charging'].includes(type) ? 1 : 2)
     assert.equal(await page.locator('.strip-outage').count(),4)
     assert.equal(await page.innerText('.interval b'),'44~45시간')
   }
@@ -188,14 +197,14 @@ try {
   assert.match(await page.innerText('.summary'), /10,972\.04/)
   assert.match(await page.innerText('.summary'), /1,600\.00/)
   assert.match(await page.innerText('.summary'), /1,599\.12/)
-  assert.match(await page.innerText('.solar-note'), /별도 실험.*하위 10%.*나흘.*B1.*100%에서 73\.2%/)
-  await shot('solar')
-  await page.keyboard.press('Escape')
-  await page.locator('.pairs button').nth(1).click()
-  await page.click('.gain')
   assert.doesNotMatch(await page.innerText('.solar-note'), /73\.2%/)
   await page.keyboard.press('Escape')
-  await page.locator('.pairs button').nth(2).click()
+  await page.selectOption('.pairs select', 'A-B1')
+  await page.click('.gain')
+  assert.match(await page.innerText('.solar-note'), /별도 실험.*하위 10%.*나흘.*B.*100%에서 73\.2%/)
+  await shot('solar')
+  await page.keyboard.press('Escape')
+  await page.selectOption('.pairs select', 'A-B2')
   console.log('재생, 종료, 복전, 외부 충전, ESS와 태양광 가정 검증')
   for (const site of ['military', 'hospital', 'high_school']) {
     await page.click('.pin.' + site)

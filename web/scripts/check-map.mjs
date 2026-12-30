@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
-import { navigation, framing } from '../src/map/camera.ts'
+import { lngLat, sites } from '../src/map/sites.ts'
+import { navigation, framing, zoomLimits } from '../src/map/camera.ts'
 
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
@@ -157,6 +158,7 @@ try {
   console.log('두 지도 스타일, 구역 공급·소등·부분 공급·회복, 밝기 경계 및 동작 줄이기 통과')
 
   await page.selectOption('.scenario select', 'MAR2026')
+  await page.selectOption('.pairs select', 'A-B2')
   await seek(44)
   assert.equal(await source(), 'ess')
   assert.equal(await tag('ess'), 'ESS 방전 524 kW')
@@ -199,6 +201,21 @@ try {
   assert(restored.xy.every((v, i) => v === before.xy[i]))
   assert.equal(restored.zoom, before.zoom)
   const box = navigation(before.width,before.height,framing(before.width,before.height,before.covered))
+  const home = framing(before.width,before.height,before.covered)
+  const limits = zoomLimits(box,home.pitch,home.bearing)
+  // 동작 줄이기 상태에서 버튼을 연속으로 눌러도 배율과 부지 정렬이 유지된다.
+  for (let i=0;i<4;i++) await page.click('[aria-label="지도 확대"]')
+  await settle(page)
+  const close = await camera(page)
+  assert(Math.abs(close.zoom - limits.maxZoom) < .001)
+  const hospital = lngLat(sites.hospital.center)
+  assert(close.xy.every((v,i)=>Math.abs(v-hospital[i])<.000001))
+  for (let i=0;i<6;i++) await page.click('[aria-label="지도 축소"]')
+  await settle(page)
+  assert(Math.abs((await camera(page)).zoom - limits.minZoom) < .001)
+  await page.click('[aria-label="처음 위치로"]')
+  await settle(page)
+  console.log('부지 하나 확대, 병원 중심 정렬, 구현 영역 안에서 축소 제한 확인')
   for(let i=0;i<5;i++){
     // 이동한 시설 버튼 위에서 드래그하면 지도로 이벤트가 전달되지 않는다.
     // 매번 캔버스가 실제로 드러난 지점을 찾아 같은 방향으로 드래그한다.
@@ -281,7 +298,12 @@ try {
   }
   const larger = await pinch(38,109)
   assert(larger > p1.zoom)
-  assert((await pinch(109,38)) < larger)
+  const smaller = await pinch(109,38)
+  assert(smaller < larger)
+  const mobile = framing(p0.width,p0.height,0)
+  const range = zoomLimits(navigation(p0.width,p0.height,mobile),mobile.pitch,mobile.bearing)
+  assert(larger <= range.maxZoom+.001 && smaller >= range.minZoom-.001)
+  assert((await pinch(109,38)) >= range.minZoom-.001)
   await phone.tap('[aria-label="처음 위치로"]')
   await settle(phone)
   await phone.tap('.map-mode button:first-child')

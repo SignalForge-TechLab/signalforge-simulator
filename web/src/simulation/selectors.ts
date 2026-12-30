@@ -6,20 +6,28 @@ export const pairs = {
   'B1-B2': ['B1', 'B2'],
 } as const
 export type Pair = keyof typeof pairs
-export const modeTitles = { A: '발전기 단독', B1: '태양광 충전', B2: '태양광 + 외부 충전' }
-export type Selection = { id: CaseId; pair: Pair; elapsed: number }
-export type SelectionAction = { type: 'case'; id: CaseId } | { type: 'pair'; pair: Pair } | { type: 'time'; elapsed: number }
+// 화면의 A/B는 설비 구성이다. 원본의 B1/B2는 같은 B 설비의 충전 방식으로만 구분한다.
+export const configuration = (mode: Mode) => mode === 'A' ? 'A' : 'B'
+export const equipment = { A: '정전 + 예비 발전기', B: '정전 + 예비 발전기 + 태양광 + ESS' }
+export const modeTitles = { A: '예비 발전기', B1: '예비 발전기 + 태양광 + ESS', B2: '예비 발전기 + 태양광 + ESS' }
+export const chargingRule = { B1: '태양광만', B2: '태양광 + 복전 시 외부 전력' }
+export type ActivePair = Exclude<Pair, 'B1-B2'>
+export type Selection = { id: CaseId; pair: ActivePair; elapsed: number }
+export type SelectionAction = { type: 'case'; id: CaseId } | { type: 'pair'; pair: ActivePair } | { type: 'time'; elapsed: number }
 export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 24 }
 
 // 새 실험은 0시의 공통 초기 재고부터 비교한다. 첫 화면에만 24시간 시연값을 적용한다.
 export function selection(state: Selection, action: SelectionAction): Selection {
   switch (action.type) {
     case 'case': {
-      const { hours, off } = experiments[action.id]
-      const pair = hours === off ? 'A-B1' : 'B1-B2'
-      return { id: action.id, pair, elapsed: 0 }
+      return { id: action.id, pair: 'A-B1', elapsed: 0 }
     }
-    case 'pair': return { ...state, pair: action.pair }
+    case 'pair': {
+      const { hours, off } = experiments[state.id]
+      // 연속 정전 중에는 복전 구간이 없으므로 외부 충전은 선택할 수 없다.
+      const pair = action.pair === 'A-B2' && hours > off ? 'A-B2' : 'A-B1'
+      return { ...state, pair }
+    }
     case 'time': {
       if (!Number.isInteger(action.elapsed) || action.elapsed < 0 || action.elapsed > experiments[state.id].hours) {
         throw new RangeError('경과 시간 범위를 확인하세요.')
