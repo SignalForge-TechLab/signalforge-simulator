@@ -78,6 +78,10 @@ function Summary({ data, view, id }: Props) {
           <tr key={name}><th scope="row">{name}</th><td>{value(left)}</td><td>{value(right)}</td></tr>)}</tbody>
       </table>
       <p>정전 중 공급률은 외부망이 끊긴 동안 필요한 전력량 중 실제로 공급한 전력량의 비율입니다. 첫 공급 부족까지의 경과 시간에는 외부망이 연결된 구간도 포함합니다.</p>
+      <p className="solar-note">태양광은 평균에 가까운 대표일의 시간별 발전량을 매일 반복했습니다.
+        {id === 'MAR2026' && (left.mode === 'B1' || right.mode === 'B1') &&
+          ' 별도 실험에서 발전량이 하위 10%에 해당하는 하루를 나흘 반복하자 B1의 정전 중 공급률은 100%에서 73.2%로 낮아졌습니다.'}
+      </p>
       {hasGridCharge && <p>외부 충전량에는 마지막 정전이 끝난 뒤 관찰 종료 시점까지 충전한 양도 포함됩니다. 두 조건의 종료 잔량과 충전 전력이 달라 연료 절감량만으로 총비용을 비교할 수 없습니다.</p>}
       {same && <p>외부망이 계속 끊겨 있어 B2도 태양광으로만 충전합니다.</p>}
     </dialog>
