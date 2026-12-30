@@ -50,19 +50,20 @@ function fixture() {
   return { schema_version: '1.0', source_commit: 'a'.repeat(40), settings: constants(schema.properties.settings.properties), cases }
 }
 
-test('전체 v1에서 공통 수요와 A·B1의 웹 항목만 내보내고 내부 식별자를 제외한다', () => {
+test('전체 v1에서 다섯 시간표와 A·B1·B2의 웹 항목만 내보내고 내부 식별자를 제외한다', () => {
   const full = fixture()
   const text = renderComparison(full)
   const result = JSON.parse(text)
   validateComparison(result)
-  assert.equal(result.timeline.length, 168)
-  assert.deepEqual(Object.keys(result.conditions), ['A', 'B1'])
-  assert.doesNotMatch(text, /source_commit|DEC2024|grid_on|grid_charge_kwh|B2|CONT168_FIRST72/)
+  assert.equal(Object.keys(result.cases).length, 5)
+  assert.equal(result.cases.CONT168_FULL.timeline.length, 168)
+  assert.deepEqual(Object.keys(result.cases.MAR2026.conditions), ['A', 'B1', 'B2'])
+  assert.doesNotMatch(text, /source_commit|pv_unused_kwh|clock_hour|grid_charge_allowed|outage_demand_kwh|settings|units/)
   full.source_commit = 'b'.repeat(40)
   assert.equal(renderComparison(full), text)
 })
 
-test('공개하지 않는 사례까지 v1 형식, 열 추가, 행 누락, 설정 변경을 확인한다', () => {
+test('전체 사례에서 v1 형식, 열 추가, 행 누락, 설정 변경을 확인한다', () => {
   for (const damage of [
     x => { x.settings.ess_power_kw = 799 },
     x => { x.cases.DEC2024.timeline[2].notes = 'private' },
@@ -111,7 +112,7 @@ test('복전 후 B2 외부 충전량은 충전 효율과 마지막 정전 이후
 test('검증 전용 모드와 입력 오류는 기존 파일을 보존하고 동일한 결과는 다시 쓰지 않는다', t => {
   const dir = mkdtempSync(join(tmpdir(), 'comparison-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const target = join(dir, 'comparison.v1.json')
+  const target = join(dir, 'comparison.v2.json')
   const full = fixture()
   assert.throws(() => updateComparison(full, target, true), /공개본/)
   assert.deepEqual(readdirSync(dir), [])
@@ -127,5 +128,5 @@ test('검증 전용 모드와 입력 오류는 기존 파일을 보존하고 동
   full.cases.APR2026.conditions.B2.summary.held_to_end = false
   assert.throws(() => updateComparison(full, target, false), /종료 판정/)
   assert.equal(readFileSync(target, 'utf8'), expected)
-  assert.deepEqual(readdirSync(dir), ['comparison.v1.json'])
+  assert.deepEqual(readdirSync(dir), ['comparison.v2.json'])
 })

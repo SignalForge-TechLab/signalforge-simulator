@@ -1,5 +1,7 @@
 # STEP 14-6 · Python 시뮬레이션 결과를 웹용 JSON으로 자동 변환하기
 
+> 이 문서는 해당 단계의 기록입니다. [STEP 14-7](../14-7/README.md)부터 웹 결과 파일은 `comparison.v2.json`이며 현재 실행 방법은 [최신 README](../../../README.md)에 있습니다.
+
 [이슈 #1](https://github.com/SignalForge-TechLab/signalforge-simulator/issues/1) · [작업 브랜치](https://github.com/SignalForge-TechLab/signalforge-simulator/tree/feature/1-outage-comparison) · [이전 단계](../14-4/README.md) · [웹 설계](../../web-simulation.md) · [출처와 공개 범위](../../../DATA_SOURCES.md)
 
 2026-12-30에 기존 브랜치에서 구현하고 검증했다. 시작 전에 연구용·웹용 저장소의 최근 병합 내역과 원격을 확인했다. 두 저장소 모두 각자의 로컬·원격 `main`이 일치했다. 웹 `main`은 초기 설정 이후 병합이 없었고 `bf585e5`가 작업 브랜치의 시작 커밋 `ed34541`에 포함되어 있었다.
@@ -87,7 +89,7 @@ npm --prefix web run export:comparison -- "$INPUT_PATH"
 | 공개용 선별 | [comparison-output.mjs](../../../web/scripts/comparison-output.mjs) | 허용한 키만 선택하고 [화면 검증 함수](../../../web/src/simulation/comparison.ts)로 직렬화 전후 검사 |
 | 실행 | [export-comparison.mjs](../../../web/scripts/export-comparison.mjs) | 연구 폴더와 기존 파일 입력을 구분하고 오류가 나면 종료 코드 1로 중단 |
 
-연구 폴더로 실행하면 전체 JSON은 Python의 표준 출력에서 Node의 메모리로 전달된다. 파일로 남는 결과는 [comparison.v1.json](../../../web/public/data/comparison.v1.json) 한 개다. 데이터 자동 갱신은 명령을 실행한 시점에 일어난다. 별도 Python 서버나 주기 실행 작업은 없다.
+연구 폴더로 실행하면 전체 JSON은 Python의 표준 출력에서 Node의 메모리로 전달된다. 파일로 남는 결과는 [comparison.v1.json](https://github.com/SignalForge-TechLab/signalforge-simulator/blob/bfdb542166453580c321512fd4d6b89c5ec57f80/web/public/data/comparison.v1.json) 한 개다. 데이터 자동 갱신은 명령을 실행한 시점에 일어난다. 별도 Python 서버나 주기 실행 작업은 없다.
 
 ## 4. 어떤 수치까지 확인하는가
 

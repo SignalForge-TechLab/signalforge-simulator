@@ -24,7 +24,7 @@ export function lngLat([x, y]: XY): XY {
   return [x * 360 / circumference, y * 360 / circumference]
 }
 
-// 경과 168시간에는 selectHour가 넘겨준 마지막 구간(167)의 하루를 사용한다.
+// 관찰 종료 시에는 selectHour가 넘겨준 마지막 구간의 하루를 사용한다.
 export function detail(timeline: Demand[], index: number, id: Facility) {
   const row = timeline[index]!
   const first = Math.floor(index / 24) * 24

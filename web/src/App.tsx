@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import resultUrl from '../public/data/comparison.v1.json?url&no-inline'
+import { useEffect, useReducer, useState } from 'react'
+import resultUrl from '../public/data/comparison.v2.json?url&no-inline'
 import type { Comparison } from './simulation/comparison'
 import { loadComparison } from './simulation/load'
-import { selectHour } from './simulation/selectors'
+import { ExperimentControls } from './components/ExperimentControls'
+import { initialSelection, selection, selectHour, type Selection } from './simulation/selectors'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Timeline } from './components/Timeline'
 import { Header } from './components/Header'
@@ -14,22 +15,26 @@ type Status =
   | { phase: 'failed'; reason: string }
   | { phase: 'ready'; data: Comparison }
 
-function Screen({ data, theme }: { data: Comparison; theme: Theme }) {
-  // 좌우 결과와 시설 레이블은 모두 같은 경과 시각을 조회한다.
-  const [elapsed, setElapsed] = useState(24)
-  const view = selectHour(data, elapsed)
+type ScreenProps = { results: Comparison; theme: Theme; current: Selection; setElapsed: (hour: number) => void }
+
+function Screen({ results, theme, current, setElapsed }: ScreenProps) {
+  // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
+  const { id, elapsed, pair } = current
+  const data = results.cases[id]
+  const view = selectHour(data, elapsed, pair)
   return (
     <>
       <div className="scene">
         <District data={data} view={view} theme={theme} />
-        <ComparisonPanel data={data} view={view} />
+        <ComparisonPanel id={id} data={data} view={view} />
       </div>
-      <Timeline elapsed={elapsed} total={data.hours} setElapsed={setElapsed} />
+      <Timeline elapsed={elapsed} data={data} setElapsed={setElapsed} />
     </>
   )
 }
 
 export default function App() {
+  const [current, dispatch] = useReducer(selection, initialSelection)
   const [theme, setTheme] = useState<Theme>(() => {
     try { return localStorage.getItem('signalforge.theme') === 'night' ? 'night' : 'day' }
     catch { return 'day' }
@@ -57,8 +62,12 @@ export default function App() {
   }, [attempt])
   return (
     <main data-theme={theme}>
-      <Header night={theme === 'night'} toggle={toggleTheme} />
-      {status.phase === 'ready' ? <Screen data={status.data} theme={theme} /> :
+      <Header night={theme === 'night'} toggle={toggleTheme}>
+        <ExperimentControls current={current} changeCase={id => dispatch({ type: 'case', id })}
+          changePair={pair => dispatch({ type: 'pair', pair })} />
+      </Header>
+      {status.phase === 'ready' ? <Screen results={status.data} theme={theme}
+        current={current} setElapsed={elapsed => dispatch({ type: 'time', elapsed })} /> :
         <div className="notice">
           {status.phase === 'loading' ? <p role="status">운전 결과를 확인하고 있습니다.</p> :
             <div role="alert">

@@ -1,5 +1,7 @@
 # STEP 14-3 · 연속 정전 시점별 공급 비교
 
+> 이 문서는 해당 단계의 기록입니다. [STEP 14-7](../14-7/README.md)부터 웹 결과 파일은 `comparison.v2.json`이며 현재 실행 방법은 [최신 README](../../../README.md)에 있습니다.
+
 [이슈 #1](https://github.com/SignalForge-TechLab/signalforge-simulator/issues/1) · `feature/1-outage-comparison` · [시작 기준 v0](https://github.com/SignalForge-TechLab/signalforge-simulator/tree/v0)
 
 시작 전 계산 환경과 웹의 최신 병합을 확인했다. 웹의 로컬·원격 main은 `bf585e5`로 일치했다. 최초 설정 이후 병합은 없었다. 이 문서의 결과는 작업 브랜치에서 검증했다.

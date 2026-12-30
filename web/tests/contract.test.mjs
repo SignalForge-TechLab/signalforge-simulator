@@ -35,6 +35,6 @@ test('발전기 단독, 태양광 충전, 복전 시 외부 충전을 구분한�
 test('공개 검토 전인 파일은 정적 자산에 포함하지 않는다', () => {
   const assets = new URL('../public/', import.meta.url)
   assert.deepEqual(readdirSync(assets).sort(), ['data', 'map'])
-  assert.deepEqual(readdirSync(new URL('data/', assets)), ['comparison.v1.json'])
+  assert.deepEqual(readdirSync(new URL('data/', assets)), ['comparison.v2.json'])
   assert.deepEqual(readdirSync(new URL('map/', assets)), ['.gitkeep'])
 })

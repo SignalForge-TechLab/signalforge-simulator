@@ -6,12 +6,12 @@
 |---|---|
 | 별도 Python 환경 | 시간표 구성, 수요와 발전량 산출, 발전기·ESS 운전 계산, 결과 검증 |
 | [데이터 명세](../contracts/simulation.v1.schema.json) | 계산 환경과 웹이 공유하는 형식과 단위, 사례 길이와 필수 값 |
-| [로컬 변환 도구](steps/14-6/README.md) | Python 실행 또는 기존 v1 읽기, 다섯 사례 검증과 웹용 A·B1 결과 저장 |
+| [로컬 변환 도구](steps/14-6/README.md) | Python 실행 또는 기존 v1 읽기, 다섯 사례 검증과 세 조건의 웹용 항목 선별과 저장 |
 | React + TypeScript | 사례, 비교 조건, 시간, 재생, 배속, 선택 시설과 테마를 관리할 화면 |
 | MapLibre GL JS | 로컬 가상 GeoJSON에 기반한 단일 지도와 클릭 이벤트 |
 | Vite | 개발 서버와 정적 빌드. 프로젝트 경로는 `/signalforge-simulator/` |
 
-[STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. 나머지 사례와 자동 재생은 후속 범위다.
+[STEP 14-3](steps/14-3/README.md)의 연속 정전 A·B1 비교 화면에 [STEP 14-4](steps/14-4/README.md)의 가상 지도와 주야간 전환을 연결했다. [STEP 14-7](steps/14-7/README.md)에서는 시나리오와 운전 조건을 바꾸고 기간 전체 결과를 조회한다. 자동 재생은 후속 범위다.
 
 ## 데이터를 갱신하는 순서
 
@@ -21,15 +21,15 @@
 
 ## 결과를 읽는 순서
 
-1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v1.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
+1. 전체 v1은 공개 작업 폴더 밖에서 보관한다. 현재는 `web/public/data/comparison.v2.json`에 허용된 부분집합만 담는다. [출처 안내](../DATA_SOURCES.md)에 따라 배포 대상을 먼저 확정한다.
 2. Vite가 명시적으로 가져온 결과의 URL을 생성하고 `web/src/simulation/load.ts`가 파일을 읽는다. 버전, 필수 키, 길이, 시각 순서와 단위를 검사한다. 누락이나 오류는 별도로 표시한다.
-3. [App.tsx](../web/src/App.tsx)의 Screen이 경과 시간을 관리한다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
-4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
-5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 화면·도면 색과 조명만 변경한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 B1 공급원별 전력량을 표시한다.
+3. [App.tsx](../web/src/App.tsx)가 [selection](../web/src/simulation/selectors.ts)으로 사례 ID, 비교 조합과 경과 시각을 함께 관리한다. 사례를 바꾸면 기본 조합을 적용하고 경과 시간은 새 종료 시각 이내로 제한한다. 테마는 App, 시설 선택은 District에서 관리한다. 테마와 시설을 변경해도 경과 시각을 유지한다.
+4. `selectors.ts`는 같은 시점의 수요와 공급, 잔량을 조회해 지도·카드·시간 막대에 전달한다. 전체 결과는 선택한 시각과 독립적으로 두 조건의 요약을 읽는다. 공급 부족은 `unserved_kwh`를 기준으로 판정한다.
+5. [District.tsx](../web/src/map/District.tsx)는 지도를 한 번 생성하고 도면과 카메라를 보존한다. 주야간 전환은 화면·도면 색과 조명만 변경한다. [SiteDetail.tsx](../web/src/map/SiteDetail.tsx)는 같은 구간의 시설 수요 또는 두 조건의 공급원별 전력량과 ESS 충전량을 표시한다.
 
 ## 전체 v1 데이터 기준
 
-아래 내용은 계산 환경의 명세다. 공개본은 별도의 `comparison-1.0` 형식이며 [검증 코드](../web/src/simulation/comparison.ts)에서 읽는 필드를 제한한다.
+아래 내용은 계산 환경의 명세다. 공개본은 별도의 `comparison-2.0` 형식이며 [검증 코드](../web/src/simulation/comparison.ts)에서 읽는 필드를 제한한다.
 
 `schema_version`은 `1.0`이다. `source_commit`은 계산 기준 버전의 식별자다. `settings`에 공통 조건, `cases`에 사례별 입력과 결과가 있다. 계산 환경에서 메모리 또는 기존 파일로 전달하며 개인 경로나 비공개 주소를 포함하지 않는다.
 

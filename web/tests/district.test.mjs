@@ -6,7 +6,7 @@ import { mapStyle, outline, setPalette } from '../src/map/style.ts'
 import { detail, isSite, lngLat, siteIds, sites } from '../src/map/sites.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 
-const data = JSON.parse(readFileSync(new URL('../public/data/comparison.v1.json', import.meta.url), 'utf8'))
+const data = JSON.parse(readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url), 'utf8')).cases.CONT168_FULL
 const style = mapStyle('day')
 const { features } = style.sources.district.data
 

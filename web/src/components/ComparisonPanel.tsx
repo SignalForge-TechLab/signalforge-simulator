@@ -1,48 +1,104 @@
-import type { Comparison } from '../simulation/comparison'
-import type { HourView } from '../simulation/selectors'
+import { useRef } from 'react'
+import { experiments, type CaseId, type Scenario } from '../simulation/comparison'
+import { gridPeriods, modeTitles, periodComparison, type HourView, type SelectedRun } from '../simulation/selectors'
+import { Icon } from './Icon'
 
 const two = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const one = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const signed = (n: number) => (n > 0 ? '+' : '') + one.format(n)
+const held = (run: SelectedRun) => run.held === null ? '종료까지 유지' : one.format(run.held) + '시간'
+const ess = (run: SelectedRun, amount: number) => run.mode === 'A' ? '미사용' : two.format(amount) + ' kWh'
+type Props = { data: Scenario; view: HourView; id: CaseId }
 
-function Result({ run, initial }: { run: HourView['A']; initial: number }) {
-  const hybrid = run.mode === 'B1'
+type ResultProps = { run: SelectedRun; initial: number; showCharge: boolean }
+function Result({ run, initial, showCharge }: ResultProps) {
   return (
-    <section className={hybrid ? 'result hybrid' : 'result'}>
+    <section className={'result ' + run.mode}>
       <div className="line">
-        <h3><span className="mode">{run.mode}</span>{hybrid ? '마이크로그리드' : '발전기 단독'}</h3>
+        <h3><span className="mode">{run.mode}</span>{modeTitles[run.mode]}</h3>
         <span className={run.short ? 'status warn' : 'status ok'}>{run.short ? '공급 부족' : '정상 공급'}</span>
       </div>
       <div className="line fuel"><span>연료 잔량</span><strong>{two.format(run.fuel)} <small>L</small></strong></div>
-      <div className="track" aria-hidden="true"><div style={{ width: `${100 * run.fuel / initial}%` }} /></div>
+      <div className="track" aria-hidden="true"><div style={{ width: 100 * run.fuel / initial + '%' }} /></div>
       <dl>
         <div><dt>미공급량</dt><dd className={run.short ? 'warn' : ''}>{two.format(run.flow.unserved_kwh)} kWh</dd></div>
-        <div><dt>ESS 잔량</dt><dd>{hybrid ? `${two.format(run.soc)} kWh` : '미사용'}</dd></div>
-        <div><dt>첫 공급 부족까지</dt><dd>{run.held === null ? '종료까지 유지' : `${one.format(run.held)}시간`}</dd></div>
+        <div><dt>ESS 잔량</dt><dd>{ess(run, run.soc)}</dd></div>
+        {showCharge && <div><dt>외부 충전량</dt><dd>{ess(run, run.flow.grid_charge_kwh)}</dd></div>}
+        <div><dt>첫 공급 부족까지</dt><dd>{held(run)}</dd></div>
       </dl>
     </section>
   )
 }
 
-export function ComparisonPanel({ data, view }: { data: Comparison; view: HourView }) {
-  const delta = view.A.held === null || view.B1.held === null ? null : view.B1.held - view.A.held
+function Summary({ data, view, id }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { left, right } = view
+  const { heldDelta, fuelSaved, shareDelta } = periodComparison(view)
+  const hasGridCharge = right.mode === 'B2' && data.outage_hours < data.hours
+  const same = left.mode === 'B1' && data.outage_hours === data.hours
+  // 첫 부족 시각이 한쪽에서만 관찰되면 공급률 차이, 양쪽 모두 없으면 연료 차이를 쓴다.
+  const [label, metric] = same ? ['연속 정전 · 외부 충전 없음', '동일']
+    : heldDelta !== null ? ['첫 공급 부족 시점 차이', signed(heldDelta) + '시간']
+    : left.held === null && right.held === null
+      ? [right.mode + ' 연료 ' + (fuelSaved < 0 ? '추가 사용' : '절감량'), two.format(Math.abs(fuelSaved)) + ' L']
+      : ['정전 중 공급률 차이', signed(shareDelta) + '%p']
+  const rows: [string, (run: SelectedRun) => string][] = [
+    ['첫 공급 부족까지', held],
+    ['정전 중 공급률', r => two.format(r.totals.served_share * 100) + '%'],
+    ['미공급량', r => two.format(r.totals.unserved_kwh) + ' kWh'],
+    ['연료 사용량', r => two.format(r.totals.fuel_used_l) + ' L'],
+    ['종료 시 ESS', r => ess(r, r.finalSoc)],
+    ['외부 충전량', r => two.format(r.totals.grid_charge_kwh) + ' kWh'],
+    ['마지막 정전 이후 외부 충전', r => two.format(r.totals.post_outage_grid_charge_kwh) + ' kWh'],
+  ]
+  return <>
+    <button className="gain" onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
+      <span><span>{data.hours}시간 전체 결과 <Icon name="right" size={13} /></span>{label}</span>
+      <strong>{metric}</strong>
+    </button>
+    {hasGridCharge && <div className="grid-total">
+      <span>전체 B2 외부 충전량</span><b>{two.format(right.totals.grid_charge_kwh)} kWh</b>
+    </div>}
+    <dialog ref={dialog} className="summary" aria-labelledby="summary-title">
+      <div className="line">
+        <h2 id="summary-title">{data.hours}시간 전체 결과</h2>
+        <button aria-label="전체 결과 닫기" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+      </div>
+      <p>{experiments[id].name} · 총 정전 {data.outage_hours}시간<br />두 조건의 초기 연료는 각각 {two.format(data.initial_fuel_l)} L입니다.</p>
+      <table>
+        <thead><tr><th scope="col">비교 항목</th>{[left, right].map(r =>
+          <th key={r.mode} scope="col">{r.mode}<span>{modeTitles[r.mode]}</span></th>)}</tr></thead>
+        <tbody>{rows.map(([name, value]) =>
+          <tr key={name}><th scope="row">{name}</th><td>{value(left)}</td><td>{value(right)}</td></tr>)}</tbody>
+      </table>
+      <p>정전 중 공급률은 외부망이 끊긴 동안 필요한 전력량 중 실제로 공급한 전력량의 비율입니다. 첫 공급 부족까지의 경과 시간에는 외부망이 연결된 구간도 포함합니다.</p>
+      {hasGridCharge && <p>외부 충전량에는 마지막 정전이 끝난 뒤 관찰 종료 시점까지 충전한 양도 포함됩니다. 두 조건의 종료 잔량과 충전 전력이 달라 연료 절감량만으로 총비용을 비교할 수 없습니다.</p>}
+      {same && <p>외부망이 계속 끊겨 있어 B2도 태양광으로만 충전합니다.</p>}
+    </dialog>
+  </>
+}
+
+export function ComparisonPanel({ data, view, id }: Props) {
+  const showCharge = view.right.mode === 'B2' && data.outage_hours < data.hours
+  const count = gridPeriods(data).filter(p => !p.on).length
   return (
     <aside aria-labelledby="compare-title">
       <div className="line">
         <h2 id="compare-title">구역 현황</h2>
-        <span className="status warn badge">외부망 정전</span>
+        <span className={'status badge ' + (view.gridOn ? 'ok' : 'warn')}>
+          {view.gridOn ? '외부망 연결' : '외부망 정전'}
+        </span>
       </div>
+      <p className="context">정전 {count}회 · 총 {data.outage_hours}시간 <i /> 초기 연료 {data.fuel_hours}시간분</p>
       <div className="line demand">
         <div>필수 전력 수요<strong>{two.format(view.demand.demand_kw)} <small>kW</small></strong></div>
         <span className="interval">{view.ended ? '직전' : '다음'} 1시간<br /><b>{view.index}~{view.index + 1}시간</b></span>
       </div>
       <div className="runs" aria-live="polite" aria-atomic="true">
-        <Result run={view.A} initial={data.initial_fuel_l} />
-        <Result run={view.B1} initial={data.initial_fuel_l} />
+        <Result run={view.left} initial={data.initial_fuel_l} showCharge={showCharge} />
+        <Result run={view.right} initial={data.initial_fuel_l} showCharge={showCharge} />
       </div>
-      <div className="gain">
-        <span>첫 공급 부족 시점 차이</span>
-        <strong>{delta === null ? '비교 보류' : `${delta > 0 ? '+' : ''}${one.format(delta)}시간`}</strong>
-      </div>
+      <Summary id={id} data={data} view={view} />
     </aside>
   )
 }

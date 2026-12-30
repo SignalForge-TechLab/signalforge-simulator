@@ -5,14 +5,15 @@ import { validateComparison } from '../src/simulation/comparison.ts'
 import { selectHour } from '../src/simulation/selectors.ts'
 import { loadComparison } from '../src/simulation/load.ts'
 
-const input = readFileSync(new URL('../public/data/comparison.v1.json', import.meta.url), 'utf8')
-const data = JSON.parse(input)
+const input = readFileSync(new URL('../public/data/comparison.v2.json', import.meta.url), 'utf8')
+const archive = JSON.parse(input)
+const data = archive.cases.CONT168_FULL
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} ≠ ${expected}`)
 
 test('내보낸 실제 자료가 형식과 연료·ESS·공급량 수지를 충족한다', () => {
-  validateComparison(data)
+  validateComparison(archive)
   assert.equal(input.includes('source_commit'), false)
-  assert.deepEqual(Object.keys(data.conditions), ['A', 'B1'])
+  assert.deepEqual(Object.keys(data.conditions), ['A', 'B1', 'B2'])
 })
 
 test('0시간은 첫 구간의 종료값 대신 공통 초기 연료와 초기 충전량을 쓴다', () => {
@@ -59,7 +60,7 @@ test('종료 시각엔 167번 구간을 직전 한 시간으로 읽으며 범위
 test('경과 시각 169개 모두에서 두 조건의 시간축이 같다', () => {
   for (let hour = 0; hour <= 168; hour++) {
     const view = selectHour(data, hour)
-    for (const mode of ['A', 'B1']) {
+    for (const mode of ['A', 'B1', 'B2']) {
       assert.equal(view[mode].flow.hour, view.demand.hour)
       if (hour) close(view[mode].fuel, data.conditions[mode].series[hour - 1].fuel_left_l)
     }
@@ -69,7 +70,7 @@ test('경과 시각 169개 모두에서 두 조건의 시간축이 같다', () =
 test('누락·중복·조건 혼입·단위 오류를 0으로 보정하지 않는다', () => {
   for (const damage of [
     d => { d.schema_version = '1.0' },
-    d => { delete d.sources },
+    d => { delete d.conditions.B2 },
     d => { d.timeline[9].hour = 8 },
     d => { d.timeline[11].facilities_kw.hospital = null },
     d => { d.timeline[13].demand_kw += 1 },
@@ -81,8 +82,8 @@ test('누락·중복·조건 혼입·단위 오류를 0으로 보정하지 않�
     d => { d.conditions.B1.series[23].fuel_left_l -= 5 },
     d => { d.conditions.B1.series[24].notes = 'unexpected' },
   ]) {
-    const changed = structuredClone(data)
-    damage(changed)
+    const changed = structuredClone(archive)
+    damage(changed.cases.CONT168_FULL)
     assert.throws(() => validateComparison(changed))
   }
 })
@@ -93,5 +94,5 @@ test('HTTP 오류와 깨진 파일을 거부하고 올바른 응답으로 다시
   fake.mock.mockImplementation(async () => new Response('{'))
   await assert.rejects(loadComparison('/results'), SyntaxError)
   fake.mock.mockImplementation(async () => new Response(input))
-  assert.equal((await loadComparison('/results')).hours, 168)
+  assert.equal((await loadComparison('/results')).cases.CONT168_FULL.hours, 168)
 })

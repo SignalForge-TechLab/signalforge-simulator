@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { updateComparison } from './comparison-output.mjs'
 
-const target = fileURLToPath(new URL('../public/data/comparison.v1.json', import.meta.url))
+const target = fileURLToPath(new URL('../public/data/comparison.v2.json', import.meta.url))
 const bridge = fileURLToPath(new URL('./build_simulation.py', import.meta.url))
 
 function compute(root) {
@@ -36,7 +36,7 @@ function main() {
   const cases = Object.values(full.cases)
   const hours = cases.reduce((total, item) => total + item.hours, 0)
   console.log('전체 v1 검증 통과 · %d개 사례 · 수요 %d행 · 운전 %d행', cases.length, hours, hours * 3)
-  console.log('%s · CONT168_FULL · 168시간 · A/B1 · comparison.v1.json', status)
+  console.log('%s · 5개 사례 · A/B1/B2 · comparison.v2.json', status)
 }
 
 try {

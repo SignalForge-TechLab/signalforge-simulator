@@ -1,5 +1,7 @@
 # STEP 14-4 · 가상 시설 3D 지도와 주간·야간 전환
 
+> 이 문서는 해당 단계의 기록입니다. [STEP 14-7](../14-7/README.md)부터 웹 결과 파일은 `comparison.v2.json`이며 현재 실행 방법은 [최신 README](../../../README.md)에 있습니다.
+
 [이슈 #1](https://github.com/SignalForge-TechLab/signalforge-simulator/issues/1) · [브랜치](https://github.com/SignalForge-TechLab/signalforge-simulator/tree/feature/1-outage-comparison) · [이전 단계](../14-3/README.md) · [지도 코드 안내](../../../web/src/map/README.md)
 
 2026-12-30에 기존 브랜치에서 구현하고 검증했다. 시작할 때 두 저장소를 fetch한 뒤 각각의 로컬 main과 원격 main 사이의 커밋 차이가 양방향 모두 0임을 확인했다. 웹 저장소 main은 bf585e5였고 작업 브랜치 8e83351에 이미 포함돼 있었다. 계획상 14-5의 테마 전환까지 이번 단계에서 진행했다.
@@ -39,7 +41,7 @@ npm --prefix web run dev
 
 ## 3. 구현 순서
 
-1. [기존 웹용 결과](../../../web/public/data/comparison.v1.json)와 [공통 시간 조회](../../../web/src/simulation/selectors.ts)를 그대로 사용했다. 새 원본 자료나 설비 계산을 추가하지 않았다.
+1. [기존 웹용 결과](https://github.com/SignalForge-TechLab/signalforge-simulator/blob/bfdb542166453580c321512fd4d6b89c5ec57f80/web/public/data/comparison.v1.json)와 [공통 시간 조회](../../../web/src/simulation/selectors.ts)를 그대로 사용했다. 새 원본 자료나 설비 계산을 추가하지 않았다.
 2. [도면](../../../web/src/map/geometry.ts)의 가상 사각형과 다각형을 GeoJSON으로 변환했다. 건물, 조경, 도로와 하천을 하나의 MapLibre 지도에 배치했다. 지도 코드와 데이터 파일을 분리해 도면을 수정해도 시뮬레이션 수치는 유지된다.
 3. [지도 컴포넌트](../../../web/src/map/District.tsx)에서 클릭한 도형의 ID와 이름표의 ID를 같은 선택 상태로 연결했다. 화면이 바뀔 때는 가용 영역을 계산해 비교 카드가 중심을 덮지 않게 했다.
 4. [시설 상세](../../../web/src/map/SiteDetail.tsx)는 공통 수요와 시간 구간을 사용한다. 마지막 168시간에는 167~168시간의 수요를 표시한다. 잔량은 관찰 종료 시점의 값이다.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Map } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Icon } from '../components/Icon'
-import type { Comparison } from '../simulation/comparison'
+import type { Scenario } from '../simulation/comparison'
 import type { HourView } from '../simulation/selectors'
 import { SiteDetail } from './SiteDetail'
 import { framing } from './camera'
@@ -10,7 +10,7 @@ import { isSite, lngLat, siteIds, sites, type SiteId, type Theme } from './sites
 import { mapStyle, outline, setPalette } from './style'
 import './district.css'
 
-type Props = { data: Comparison; view: HourView; theme: Theme }
+type Props = { data: Scenario; view: HourView; theme: Theme }
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',

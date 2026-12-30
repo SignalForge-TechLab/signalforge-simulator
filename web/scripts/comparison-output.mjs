@@ -1,35 +1,42 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { sources, validateComparison } from '../src/simulation/comparison.ts'
+import { caseIds, sources, validateComparison } from '../src/simulation/comparison.ts'
 import { validateSimulation } from './validate-simulation.mjs'
 
 // 허용한 키만 새 객체로 옮긴다. 전체 결과의 부가 정보나 다른 조건은 복사하지 않는다.
 function project(run) {
+  const { fuel_used_l, unserved_kwh, served_share, grid_charge_kwh, post_outage_grid_charge_kwh } = run.summary
   return {
+    totals: { fuel_used_l, unserved_kwh, served_share, grid_charge_kwh, post_outage_grid_charge_kwh },
     initial_soc_kwh: run.initial_soc_kwh,
     held_hours: run.summary.held_hours,
     held_to_end: run.summary.held_to_end,
     series: run.series.map(row => {
-      const { hour, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
+      const { hour, grid_kwh, grid_charge_kwh, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
         generator_kwh, ess_kwh, unserved_kwh } = row
-      return { hour, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
+      return { hour, grid_kwh, grid_charge_kwh, fuel_used_l, fuel_left_l, soc_kwh, pv_direct_kwh, pv_charge_kwh,
         generator_kwh, ess_kwh, unserved_kwh }
     }),
   }
 }
 
+function projectCase(base) {
+  return {
+    hours: base.hours, outage_hours: base.outage_hours, fuel_hours: base.fuel_hours,
+    initial_fuel_l: base.initial_fuel_l,
+    timeline: base.timeline.map(({ hour, grid_on, demand_kw, facilities_kw }) => {
+      const { military, hospital, high_school } = facilities_kw
+      return { hour, grid_on, demand_kw, facilities_kw: { military, hospital, high_school } }
+    }),
+    conditions: { A: project(base.conditions.A), B1: project(base.conditions.B1), B2: project(base.conditions.B2) },
+  }
+}
+
 export function renderComparison(full) {
   validateSimulation(full)
-  const base = full.cases.CONT168_FULL
   const output = {
-    schema_version: 'comparison-1.0', case_id: 'CONT168_FULL', hours: base.hours,
-    initial_fuel_l: base.initial_fuel_l, ess_capacity_kwh: full.settings.ess_capacity_kwh,
-    sources,
-    timeline: base.timeline.map(({ hour, demand_kw, facilities_kw }) => {
-      const { military, hospital, high_school } = facilities_kw
-      return { hour, demand_kw, facilities_kw: { military, hospital, high_school } }
-    }),
-    conditions: { A: project(base.conditions.A), B1: project(base.conditions.B1) },
+    schema_version: 'comparison-2.0', ess_capacity_kwh: full.settings.ess_capacity_kwh,
+    sources, cases: Object.fromEntries(caseIds.map(id => [id, projectCase(full.cases[id])])),
   }
   validateComparison(output)
   // 수치를 반올림하지 않고 행 단위로 남겨 PR에서 변경한 부분을 비교할 수 있게 한다.
