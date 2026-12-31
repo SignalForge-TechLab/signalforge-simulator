@@ -69,7 +69,7 @@ export default function App() {
   }, [attempt])
   const capacity = status.phase === 'ready' ? status.data.ess_capacity_kwh : 0
   const base = status.phase === 'ready' ? status.data.cases[current.id] : null
-  const operation = useExperiment(base, current.elapsed, setup, () => dispatch({ type: 'pause' }))
+  const operation = useExperiment(base, current.elapsed, setup, at => dispatch({ type: 'pause', at }))
   const { data } = operation
   const view = data && selectHour(data, current.elapsed, current.pair)
   function begin() {

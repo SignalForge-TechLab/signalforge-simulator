@@ -3,7 +3,7 @@ import type { Mode, Scenario } from '../simulation/comparison'
 import { calculate, change, prepare, controlState, type Control, type Edit, type ProfileKey } from '../simulation/dispatch'
 import { profiles } from '../simulation/solarProfiles'
 
-export function useExperiment(base: Scenario | null, hour: number, setup: boolean, pause: () => void) {
+export function useExperiment(base: Scenario | null, hour: number, setup: boolean, pause: (at?: number) => void) {
   const [profile, setProfile] = useState<ProfileKey>('annual_mean')
   const [edits, setEdits] = useState<Edit[]>([])
   const presets = edits.filter(e => e.preset)
@@ -24,7 +24,8 @@ export function useExperiment(base: Scenario | null, hour: number, setup: boolea
     reset: () => { pause(); if (setup) setEdits([]); else clear() },
     controls: (mode: Mode) => controlState(base!, profile, edits, mode, hour, setup),
     toggle(mode: Mode, key: Control, on: boolean) {
-      pause()
+      // 선택을 확정한 화면의 시각을 정지와 변경 이력에 함께 사용한다.
+      pause(hour)
       if (base) setEdits(previous => setup ? prepare(base, profile, previous, mode, key, on) :
         change(base, profile, previous, { mode, key, on, at: hour }))
     },

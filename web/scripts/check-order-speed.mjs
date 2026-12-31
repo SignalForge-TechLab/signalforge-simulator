@@ -121,6 +121,30 @@ try {
     assert.equal(await val('order'),'engine')
     await seek(applied-1)
     assert.equal(await val('order'),'ess')
+    // 8배속에서 메뉴를 연 뒤에도 시간이 흐른다. 클릭 직전 화면의 시각을 직접 읽고
+    // 다음 프레임까지 기다려 지연된 시간 갱신이 멈춘 시각을 바꾸지 않는지 확인한다.
+    await seek(applied+1)
+    await open('speed')
+    await click(option('speed','8'))
+    await click('.play')
+    await open('order')
+    await page.waitForFunction(t=>Number(document.querySelector('#elapsed').value)>t,applied+1)
+    await page.locator(option('order','ess')).evaluate(button=>{
+      button.addEventListener('click',()=>{
+        document.body.dataset.selectedHour=document.querySelector('#elapsed').value
+      },{capture:true,once:true})
+    })
+    await click(option('order','ess'))
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    const selected=Number(await page.getAttribute('body','data-selected-hour'))
+    assert(selected>applied+1)
+    assert(!await playing())
+    assert.equal(await elapsed(),selected)
+    assert.equal(await val('order'),'ess')
+    await seek(selected-1)
+    assert.equal(await val('order'),'engine')
+    await open('speed')
+    await click(option('speed','1'))
     await seek(168)
     await open('order')
     assert.equal(await page.getAttribute(option('order','ess'),'aria-disabled'),'true')
@@ -132,7 +156,7 @@ try {
     assert.equal(await val('speed'),'8')
     assert.equal(await elapsed(),168)
     await page.close()
-    console.log(width+'px',phone?'터치':'마우스','선택·취소, 시작 설정 유지, A·종료 잠금, 시점별 우선순위, 배속 5종, 재생 유지·일시정지, 접힌 재생 바, 키보드와 메뉴 경계 통과')
+    console.log(width+'px',phone?'터치':'마우스','선택·취소, 시작 설정 유지, A·종료 잠금, 시점별 우선순위, 8배속 선택 시각·직전 구간, 배속 5종, 재생 유지·일시정지, 접힌 재생 바, 키보드와 메뉴 경계 통과')
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

@@ -76,6 +76,28 @@ test('배속은 한 번에 한 행씩 진행하고 수동 조작 이후 늦은 �
   assert.throws(() => playback(initialPlayer, { type: 'speed', speed: 0 }), RangeError)
 })
 
+test('8배속에서 시간 갱신과 운전 변경이 겹쳐도 선택한 시각부터 멈춘다', () => {
+  const march = playback(initialPlayer, { type: 'case', id: 'MAR2026' })
+  const fast = playback(march, { type: 'speed', speed: 8 })
+  // 마지막 구간에서도 96시간 종료 처리가 사용자가 고른 시각을 덮으면 안 된다.
+  for (const at of [0, 30, 56, 95]) {
+    const visible = toggle(playback(fast, { type: 'time', elapsed: at }))
+    const edit = { type: 'pause', at }
+    const pauseFirst = playback(visible, edit)
+    const tickFirst = playback(tick(visible), edit)
+    for (const stopped of [tick(pauseFirst), tickFirst]) {
+      assert.equal(stopped.elapsed, at)
+      assert.equal(stopped.playing, false)
+      assert.equal(stopped.speed, 8)
+      assert.equal(tick(stopped), stopped)
+      assert.equal(tick(toggle(stopped)).elapsed, at + 1)
+    }
+    // 이미 같은 시간에 멈췄으면 재생 막대의 소수부를 유지한다.
+    assert.equal(pauseFirst.seekVersion, visible.seekVersion)
+    assert.equal(playback(pauseFirst, edit), pauseFirst)
+  }
+})
+
 test('첫 부족으로 이동할 때 소수 유지시간을 반올림하지 않고 실제 미공급 행을 찾는다', () => {
   for (const data of Object.values(cases)) {
     const view = selectHour(data, 0)
