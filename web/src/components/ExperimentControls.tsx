@@ -1,14 +1,16 @@
 import { caseIds, experiments, type CaseId } from '../simulation/comparison'
-import { modeTitles, pairs, type Pair, type Selection } from '../simulation/selectors'
+import { type ActivePair, type Selection } from '../simulation/selectors'
 import { Icon } from './Icon'
 
 type Props = {
   current: Selection
   changeCase: (id: CaseId) => void
-  changePair: (pair: Pair) => void
+  changePair: (pair: ActivePair) => void
 }
 
 export function ExperimentControls({ current, changeCase, changePair }: Props) {
+  const { hours, off } = experiments[current.id]
+  const continuous = hours === off
   return (
     <div className="experiments">
       <label className="scenario">
@@ -19,16 +21,14 @@ export function ExperimentControls({ current, changeCase, changePair }: Props) {
         </select>
         <Icon name="down" size={15} />
       </label>
-      <div className="pairs" role="group" aria-label="운전 조건 비교">
-        {(Object.keys(pairs) as Pair[]).map(key => {
-          const [left, right] = pairs[key]
-          return <button key={key} aria-pressed={current.pair === key}
-            aria-label={left + '와 ' + right + ' 비교'} onClick={() => changePair(key)}
-            title={left + ' ' + modeTitles[left] + ' / ' + right + ' ' + modeTitles[right]}>
-            {left}<Icon name="versus" size={14} />{right}
-          </button>
-        })}
-      </div>
+      <label className="pairs" title={continuous ? '연속 정전에서는 외부 충전이 불가능합니다.' : 'B의 ESS 충전 방식을 선택합니다.'}>
+        <b>B 충전</b>
+        <select aria-label="B의 ESS 충전 방식" disabled={continuous} value={current.pair}
+          onChange={event => changePair(event.currentTarget.value as ActivePair)}>
+          <option value="A-B1">태양광만</option>
+          {!continuous && <option value="A-B2">태양광 + 복전 전력</option>}
+        </select>
+      </label>
     </div>
   )
 }

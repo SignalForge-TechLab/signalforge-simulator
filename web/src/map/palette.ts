@@ -1,37 +1,69 @@
-// 첫 색이 주간, 두 번째가 야간이다. 색상은 설비의 운전 상태와 독립적이다.
+import type { Theme } from './sites.ts'
+
+// 첫 색은 주간 캠퍼스, 두 번째는 야간 네온이다. 색상은 설비의 운전 상태와 독립적이다.
 export const paints = {
-  ground: ['#e0e6df', '#18283b'],
-  lot: ['#eceee7', '#25354a'],
-  road: ['#adbbc3', '#384960'],
-  curb: ['#e9ebe3', '#56657a'],
-  stripe: ['#f8f6e7', '#8c9eae'],
-  water: ['#a8dceb', '#0b273c'],
-  wave: ['#c5e9f3', '#1d465b'],
-  lawn: ['#bfdcae', '#154038'],
-  park: ['#a1ca99', '#164339'],
-  tree: ['#6fac83', '#146055'],
-  leaf: ['#98c778', '#277361'],
-  lightLeaf: ['#b7d883', '#378572'],
+  scorch: ["#574c47", "#27212a"],
+  ember: ["#d96126", "#ff903c"],
+  rubble: ['#9a9084', '#4f5262'],
+  concrete: ['#c7bca6', '#727386'],
+  ash: ['#716b61', '#2b2d3d'],
+  char: ['#413f3b', '#161927'],
+  rust: ['#a56748', '#654138'],
+  earth: ['#ad9e80', '#393948'],
+  pole: ['#524738', '#5e5960'],
+  insulation: ['#53c3c1', '#3baaa6'],
+  stone: ['#ece5d3', '#3c4257'],
+  rim: ['#b4cfda', '#385269'],
+  ground: ['#ced8ba', '#0c1423'],
+  lot: ['#eceee7', '#172247'],
+  road: ['#7a8190', '#1b2439'],
+  curb: ['#dbdcce', '#323a4d'],
+  stripe: ['#f8f6e7', '#526099'],
+  water: ['#7bb6c9', '#0c2132'],
+  wave: ['#c5e9f3', '#27508b'],
+  lawn: ['#a5c07c', '#183338'],
+  park: ['#a1ca99', '#112e36'],
+  tree: ['#507a53', '#132e31'],
+  leaf: ['#75994f', '#214038'],
+  lightLeaf: ['#9abb63', '#295045'],
   wood: ['#887465', '#193748'],
-  shadow: ['#506479', '#020b1b'],
-  roof: ['#fbfcf8', '#557088'],
-  urban: ['#e4eae9', '#445671'],
-  urbanGlass: ['#b3c4ce', '#29405a'],
-  glass: ['#569cb6', '#2489ab'],
-  panes: ['#85b6c9', '#65d8e4'],
-  trim: ['#afc5cd', '#344761'],
+  shadow: ['#506479', '#020518'],
+  roof: ['#fbfcf8', '#596688'],
+  urban: ['#f5e8d1', '#394157'],
+  clay: ['#cb7051', '#4a3342'],
+  tile: ['#e79f67', '#4e4052'],
+  slate: ['#718290', '#34425d'],
+  plaster: ['#f8eee1', '#263950'],
+  porch: ['#aac0c5', '#18293f'],
+  lamp: ['#e4e0d8', '#283451'],
+  urbanGlass: ['#69757f', '#151f30'],
+  glass: ['#4c5f78', '#294359'],
+  panes: ['#526378', '#243649'],
+  trim: ['#afc5cd', '#293d72'],
   warm: ['#ffb546', '#ffce76'],
   red: ['#f05542', '#ff735e'],
-  greenRoof: ['#569275', '#30947d'],
-  blueRoof: ['#528fc2', '#4688ce'],
-  court: ['#85ba80', '#2b6c59'],
-  track: ['#d9896b', '#8f574e'],
-  trackLine: ['#ffe0b9', '#dfab83'],
-  panel: ['#1f5086', '#224677'],
-  cell: ['#6bb4da', '#5180b7'],
+  greenRoof: ['#569275', '#295e5e'],
+  blueRoof: ['#528fc2', '#225287'],
+  court: ['#85ba80', '#1f4064'],
+  track: ['#d97c55', '#694039'],
+  trackLine: ['#ffe0b9', '#674b6a'],
+  panel: ['#154282', '#132c56'],
+  cell: ['#85c2e9', '#466b98'],
   military: ['#25936a', '#51e6b2'],
   hospital: ['#e65a45', '#ff9883'],
   high_school: ['#397cc6', '#7fbaff'],
   energy: ['#e38a1a', '#ffc054'],
 } as const
 export type Paint = keyof typeof paints
+
+// 새벽과 노을은 밝기에 따라 색을 보간하고, 중간 시각의 지면에 따뜻한 빛을 보탠다.
+export function tone(paint: Paint, theme: Theme, daylight = .5) {
+  const [a, b] = paints[paint]
+  if (theme !== 'twilight') return theme === 'day' ? a : b
+  const warm = Math.sin(Math.PI * daylight)
+  const rgb = [1,3,5].map(i => Math.max(0, Math.min(255, Math.round(
+    parseInt(a.slice(i, i + 2), 16) * daylight + parseInt(b.slice(i, i + 2), 16) * (1 - daylight)
+    + warm * (i === 1 ? 27 : i === 3 ? 2 : -6),
+  ))))
+  return 'rgb(' + rgb.join(',') + ')'
+}

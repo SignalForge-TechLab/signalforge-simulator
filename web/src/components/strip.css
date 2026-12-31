@@ -1,0 +1,33 @@
+.strip, .strip-switch { display: none; }
+@media (min-width:851px) {
+  .strip-switch { display:flex; gap:4px; height:30px; padding:0 8px; font-size:12px; color:#3d5973; }
+  .strip-switch[aria-pressed=true] { color:#155d96; border-color:#9abfe6; background:#ecf5ff; }
+  .strip { display:block; margin:0 10.5px -8px; }
+  .strip-labels { display:flex; align-items:center; gap:15px; font-size:12px; font-weight:700; height:32px; }
+  .strip-labels select { width:auto; height:26px; font:inherit; border:none; color:#19354e; background:white; cursor:pointer; padding:0; }
+  .strip-labels small { margin-left:auto; font-size:11px; }
+  .strip .A { --trace:#476888; }
+  .strip .B1 { --trace:#e45c0a; }
+  .strip .B2 { --trace:#008369; }
+  .strip-labels :is(.trace,small)::before {
+    content:''; display:inline-block; background:var(--trace,#fac1ae); width:11px; height:4px; margin:0 4px 2px 0; border-radius:3px;
+  }
+  .strip-body { position:relative; height:36px; margin-block:4px; background:#f7f9fc; }
+  .strip-body svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .strip-body path { stroke:var(--trace); stroke-width:2; vector-effect:non-scaling-stroke; fill:none; }
+  .strip-body input[type=range] { position:absolute; inset:0 auto 0 -10.5px; width:calc(100% + 21px); height:100%; opacity:0; cursor:crosshair; }
+  .strip-body:focus-within { outline:2px solid #54acfc; }
+  .strip-outage,.strip-time { position:absolute; inset-block:0; background:#ffebe4; }
+  .strip-played { clip-path:inset(0 calc(100% - var(--progress)) 0 0); }
+  .strip-dot, .strip-time { left:var(--progress); }
+  .strip-time { width:1.5px; background:#203a56; }
+  .strip-dot { z-index:1; pointer-events:none; position:absolute; transform:translate(-50%,50%); width:10px; height:10px; border-radius:50%; background:var(--trace); border:2px solid white; }
+  footer.expanded { padding-block:4px; }
+  footer.expanded :is(.legend,.periods) { display:none; }
+  footer.expanded .scrubber input { height:36px; }
+}
+@media(min-width:851px) and (max-width:1099px) {
+  .strip-switch span, .strip-labels small { display:none; }
+  .strip-labels { gap:6px; font-size:11px; }
+  footer.expanded { gap:6px; }
+}

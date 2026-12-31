@@ -1,3 +1,4 @@
+import { configuration } from '../simulation/selectors'
 import type { Scenario } from '../simulation/comparison'
 import type { HourView, SelectedRun } from '../simulation/selectors'
 import { supplyMix, percentLabel } from '../simulation/mix'
@@ -63,12 +64,12 @@ function Supply({ view }: { view: HourView }) {
   return <>
     <table>
       <thead><tr><th scope="col">{index}~{index + 1}h · kWh</th>
-        <th scope="col">{left.mode}</th><th scope="col">{right.mode}</th></tr></thead>
+        <th scope="col">{configuration(left.mode)}</th><th scope="col">{configuration(right.mode)}</th></tr></thead>
       <tbody><tr><th scope="row">구역 공급률</th>
         <td>{percentLabel(left.flow)}</td><td>{percentLabel(right.flow)}</td></tr>{rows.map(([name, read]) =>
         <tr key={name}><th scope="row">{name}</th>
           <td>{read(left).toFixed(2)}</td><td>{read(right).toFixed(2)}</td></tr>)}</tbody>
     </table>
-    <p>총 공급량은 세 시설에 전달한 전력량입니다. ESS 충전량은 따로 표시합니다.</p>
+    <p>총 공급량은 세 시설에 전달한 전력량입니다. ESS 충전량은 따로 표시합니다. 빨간 경고등은 구역 수요가 있으나 시설에 공급한 전력이 0일 때 켜집니다.</p>
   </>
 }

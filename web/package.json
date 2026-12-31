@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "build:offline": "tsc --noEmit && node scripts/build-offline.mjs",
     "test:browser": "node scripts/browser.mjs",
-    "check:demo": "npm run check && npm run build:offline && npm run test:browser",
+    "test:map": "node --experimental-strip-types scripts/check-map.mjs",
+    "check:demo": "npm run check && npm run build:offline && npm run test:browser && npm run test:map",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:comparison": "node --experimental-strip-types scripts/export-comparison.mjs",
     "sync:simulation": "node --experimental-strip-types scripts/export-comparison.mjs --research",
@@ -25,6 +26,7 @@
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.2",

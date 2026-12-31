@@ -15,9 +15,6 @@
 .trends .A { --series: #465c79; }
 .trends .B1 { --series: #008467; }
 .trends .B2 { --series: #2669d9; }
-[data-theme=night] .trends .A { --series: #bacfe8; }
-[data-theme=night] .trends .B1 { --series: #44d5b4; }
-[data-theme=night] .trends .B2 { --series: #7aaffe; }
 .series span, .plot-heading span, .plot-control { display: flex; align-items: center; gap: 8px; }
 .series span { font-size: 14px; font-weight: 650; }
 .series i { border-top: 3px solid var(--series); width: 25px; }
@@ -49,7 +46,6 @@
 @media (min-width: 851px) and (max-width: 990px) {
   header { gap: 7px; }
   .brand { font-size: 19px; gap: 4px; }
-  .theme span svg { display: none; }
   .scenario select { width: 196px; }
 }
 @media (max-width: 850px) {
@@ -74,10 +70,8 @@
 @media (max-width: 385px) {
   header { gap: 4px; }
   header .trend-open { width: 29px; }
-  .theme span { padding: 0 4px; }
 }
 @media (max-width: 345px) {
   .brand svg { width: 21px; }
-  header .theme span { padding: 0 3px; }
   .plot .tick-x:nth-of-type(even):not(:last-of-type) { visibility: hidden; }
 }

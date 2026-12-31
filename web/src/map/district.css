@@ -13,6 +13,7 @@
   border: 0; padding: 6px 12px 6px 6px; font-size: 14px; height: 39px;
   transform: translate(-50%, calc(-100% - 18px));
 }
+.ready .pin { left: 0; top: 0; }
 .pin[hidden] { display: none; }
 .pin span { color: var(--muted); font-size: 13px; font-weight: 650; }
 .pin i, .site-detail i {
@@ -42,10 +43,6 @@
 .tools button:first-child { border-radius: 11px 11px 0 0; }
 .tools button:last-child { border-radius: 0 0 11px 11px; }
 .tools button + button { border-top: 1px solid var(--rule); }
-[data-theme=night] .pin { background: #18293e; box-shadow: inset 0 0 0 1px #48617d, var(--depth); }
-[data-theme=night] .pin[aria-pressed=true], [data-theme=night] .pin:hover { box-shadow: 0 0 0 2px var(--pin), var(--depth); }
-[data-theme=night] .pin::before { background: #d0e3f1; }
-[data-theme=night] .pin::after { box-shadow: 0 0 12px 3px var(--pin); }
 .site-detail {
   z-index: 2; box-shadow: 0 5px 18px #122a4133;
   right: var(--gutter); bottom: var(--gutter); width: 285px; padding: 14px 18px 16px; border-radius: 16px;
@@ -62,8 +59,6 @@
 .profile button:focus-visible { z-index: 1; }
 .profile span { flex: 1; background: var(--pin); opacity: .34; border-radius: 2px 2px 0 0; }
 .profile button:is(:hover,[aria-pressed=true]) span { opacity: 1; }
-[data-theme=night] .profile span { background: #99d1ff; }
-[data-theme=night] .profile button[aria-pressed=true] span { background: #ffab74; }
 
 /* WebGL이 차단된 환경에서도 시설을 선택하고 같은 계산 결과를 읽을 수 있다. */
 .static { container-type: size; }
@@ -75,7 +70,6 @@
   content: ''; position: absolute; top: 50%; left: 50%; width: 318.84%; aspect-ratio: 2200/1280;
   transform: translate(-50%, -50%); background: url('./district.webp') center / cover;
 }
-[data-theme=night] .static .markers::before { filter: brightness(.48) saturate(.7); }
 .static .military { left: 40%; top: 18%; }
 .static .hospital { left: 78%; top: 28%; }
 .static .high_school { left: 27%; top: 50%; }
@@ -126,29 +120,4 @@
 @media (max-width: 385px) {
   .static .pin i { display: none; }
   .static .military { left: 34%; }
-}
-
-.mix {
-  position: absolute; bottom: var(--gutter); left: var(--edge); box-shadow: var(--depth);
-  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 18px;
-  padding: 12px 15px; height: auto; border: 0; font-size: 12px; border-radius: 14px;
-}
-.mix-title, .mix-legend, .mix-legend span, .mix-line, .mix-bar { display: flex; align-items: center; }
-.mix-title { gap: 5px; font-weight: 750; }
-.mix-legend { gap: 9px; color: var(--muted); margin-left: auto; font-size: 11px; }
-.mix-legend i { width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
-.mix-line { grid-column: 1 / -1; }
-.mix-line b { width: 26px; text-align: left; }
-.mix-line b:last-child { width: 58px; text-align: right; }
-.mix-bar { flex: 1; border-radius: 5px; overflow: hidden; }
-.mix-bar span { height: 8px; }
-.district .caption { left: var(--edge); bottom: auto; top: var(--gutter); }
-@media(max-width: 940px) {
-  .mix { gap: 4px 9px; padding: 10px; }
-  .mix-legend { gap: 5px; }
-}
-@media(max-width: 850px) {
-  .district .caption { left: 7px; top: 5px; }
-  .mix { left: 9px; bottom: 9px; gap: 0; border-radius: 9px; padding: 6px 9px; font-size: 11px; }
-  .mix-legend, .mix-line { display: none; }
 }
