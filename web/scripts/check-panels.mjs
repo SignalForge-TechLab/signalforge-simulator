@@ -1,3 +1,4 @@
+import { waitForMap, waitForLayout, clickWithStalledTransition } from './interaction-ui.mjs'
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
@@ -22,15 +23,35 @@ try {
       await wait(350)
       await page.screenshot({path:resolve(process.env.SCREENSHOT_DIR,(mobile?'phone-':'')+id+'.png')})
     }
-    const toggle=async (name,open)=>{
+    const toggle=async (name,open,stall=false)=>{
       const btn='.section-toggle[aria-label="'+name+' '+(open?'펼치기':'접기')+'"]'
       const target='#'+(await page.getAttribute(btn,'aria-controls'))
-      await click(btn)
-      await wait(300)
+      if (stall) await clickWithStalledTransition(page.locator(btn),target)
+      else await click(btn)
+      // 접기 직후부터 조작을 막되, 최종 표시 상태는 높이와 투명도 전환이 끝나면 확인한다.
+      const body = page.locator(target)
+      if (await body.evaluate(el => el.classList.contains('fold-body'))) {
+        assert.equal(await body.evaluate(el => el.inert), !open, name+' inert')
+        await page.waitForFunction(selector => {
+          const el = document.querySelector(selector)
+          return el && !el.getAnimations().length
+        }, target)
+        const actual = await body.evaluate(el => ({
+          visibility: getComputedStyle(el).visibility,
+          expanded: el.getBoundingClientRect().height > 0,
+        }))
+        assert.deepEqual(actual, {visibility:open?'visible':'hidden',expanded:open}, name)
+      }
       const control='.section-toggle[aria-controls="'+target.slice(1)+'"]'
       assert.equal(await page.getAttribute(control,'aria-expanded'),String(open))
-      // CSS grid가 0 높이가 된 뒤에도 자식 요소가 키보드 조작 대상인지 검사한다.
-      assert.equal(await page.isVisible(target),open,name+' visibility')
+      assert.equal(await body.isVisible(),open,name+' visibility')
+      if (name==='전력 흐름' && !open) {
+        assert.equal(await body.locator('.mix-cells').isVisible(),false)
+        assert.equal(await body.evaluate(el => {
+          el.querySelector('.mix-total').focus()
+          return el.contains(document.activeElement)
+        }),false,'접힌 전력 흐름 내부로 포커스 진입 금지')
+      }
       assert(await page.isVisible(control))
     }
     const selected=async()=>page.getAttribute('.season-picker','data-season')
@@ -41,7 +62,7 @@ try {
       await page.waitForFunction(()=>{
         const el=document.querySelector('.season-list[data-open=true]')
         return el && getComputedStyle(el).opacity==='1' && !el.getAnimations().length
-      },null,{timeout:1500})
+      })
       assert.equal(await menu.evaluate(el=>getComputedStyle(el).transitionDuration.split(',')[0]),width===320?'0s':'0.26s')
       const box=await menu.boundingBox()
       assert(box && box.x>=0 && box.x+box.width<=width,'season popup in viewport')
@@ -50,12 +71,14 @@ try {
       assert.equal(await menu.evaluate(el=>el.getAnimations().length),0)
     }
     await page.goto(pathToFileURL(resolve(process.argv[2]||'dist-offline/SignalForge.html')).href)
-    await page.waitForSelector('.district.ready .pin.hospital')
+    await waitForMap(page)
     await toggle('시작 안내',false)
     assert(await page.isVisible('.begin'))
     await toggle('시작 안내',true)
     await click('.mix-cell[data-source=ess] button')
     await toggle('전력 흐름',false)
+    await toggle('전력 흐름',true,width===1440)
+    await toggle('전력 흐름',false,width===1440)
     await click('.pin.hospital')
     await click('[aria-label="시설 상세 닫기"]')
     assert.equal(await page.isVisible('.mix-cells'),false)
@@ -99,14 +122,14 @@ try {
     assert(await page.isVisible('.play'))
     await snap('compact')
     await click('.fold-toggle')
-    await wait(350)
+    await waitForLayout(page,true)
     assert.equal(await page.locator('.section-toggle:visible').count(),0)
     await click('.fold-toggle')
-    await wait(420)
+    await waitForLayout(page,false)
     assert.equal(await page.locator('.section-toggle[aria-expanded=false]:visible').count(),3)
     assert.equal(await page.inputValue('#elapsed'),'36')
     await click('.play')
-    await wait(1200)
+    await page.waitForFunction(()=>Number(document.querySelector('#elapsed').value)>36)
     await toggle('재생 바',true)
     await click('.play')
     const elapsed=Number(await page.inputValue('#elapsed'))

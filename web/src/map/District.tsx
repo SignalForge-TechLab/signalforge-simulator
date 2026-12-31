@@ -41,6 +41,7 @@ export function District({ onAuto, side, setSide, running, awaitingIntro, onIntr
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
+  const pendingZoom = useRef<{ zoom: number; center?: [number, number] } | null>(null)
   const pins = useRef<Partial<Record<SiteId, HTMLButtonElement>>>({})
   const mixPanel = useDisclosure('전력 흐름')
   const [selected, select] = useState<SiteId | null>(null)
@@ -178,18 +179,30 @@ export function District({ onAuto, side, setSide, running, awaitingIntro, onIntr
       // 패널 숨기기는 전경 카메라와 별개다. 화면 크기가 달라져도 원래의 시점으로 돌아온다.
       let hiddenView: ReturnType<typeof snapshot> | undefined
       let folded = Boolean(element.closest('[data-folded=true]'))
-      instance.on('movestart', event => { if (folded && event.originalEvent) hiddenView = undefined })
+      element.dataset.moving = 'false'
+      instance.on('movestart', event => {
+        element.dataset.moving = 'true'
+        if (folded && event.originalEvent) hiddenView = undefined
+      })
+      instance.on('moveend', () => {
+        element.dataset.moving = 'false'
+        pendingZoom.current = null
+      })
       // 첫 부족이나 결과 표시로 패널 높이만 다를 때 카메라를 재배치하지 않는다.
       let layout = ''
       observer = new ResizeObserver(() => {
         if (disposed || !map) return
-        const size = [element.clientWidth, element.clientHeight, panel.offsetLeft, panel.offsetWidth, overviewRef.current].join('/')
+        const hidden = Boolean(element.closest('[data-folded=true]'))
+        const size = [element.clientWidth, element.clientHeight, panel.offsetLeft, panel.offsetWidth, overviewRef.current, hidden].join('/')
         if (layout === size) return
         layout = size
         const next = camera(element, panel)
         const entering = overviewRef.current && !saved
         const returning = !overviewRef.current && saved
-        const hidden = Boolean(element.closest('[data-folded=true]'))
+        fitting = true
+        // 느린 프레임에서 확대 버튼 직후 접어도 중간 배율을 저장하지 않는다.
+        // 직접 드래그한 경우에는 버튼의 목표가 아닌 현재 화면을 보존한다.
+        if (hidden && !folded && pendingZoom.current) instance.jumpTo(pendingZoom.current)
         const restoring = folded && !hidden && hiddenView
         const view = returning || restoring || snapshot()
         if (hidden && !folded) hiddenView = view
@@ -197,7 +210,6 @@ export function District({ onAuto, side, setSide, running, awaitingIntro, onIntr
         folded = hidden
         if (entering) saved = view
         if (returning) saved = undefined
-        fitting = true
         bounds = navigation(element.clientWidth, element.clientHeight, next)
         instance.resize()
         const target = entering ? next : {
@@ -213,6 +225,7 @@ export function District({ onAuto, side, setSide, running, awaitingIntro, onIntr
         last = next
         homeView.current = next
         fitting = false
+        element.dataset.layoutFolded = String(hidden)
       })
       observer.observe(element)
       observer.observe(panel)
@@ -299,6 +312,8 @@ export function District({ onAuto, side, setSide, running, awaitingIntro, onIntr
       home: homeView.current,
     }
     map.easeTo({ ...changes[action], duration: 360 })
+    // easeTo가 이전 이동을 끝내며 moveend를 보낼 수 있어 새 목표는 호출 후 기록한다.
+    if ((action === 'plus' || action === 'minus') && map.isMoving()) pendingZoom.current = changes[action]
   }
 
   useEffect(() => { if (!setup) select(null) }, [setup])

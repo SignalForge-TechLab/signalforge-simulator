@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { useTransitionLimit } from './useTransitionLimit'
 import { Icon } from './Icon'
 
 // 화면 표시만 바꾼다. 요소를 유지하므로 접힌 채 재생해도 그래프, 설비, 스위치가 초기화되지 않는다.
@@ -17,7 +18,8 @@ export function FoldButton({ panel, bottom = false, label = false }: Props & {bo
   </button>
 }
 export function FoldBody({ panel, children }: Props & {children:ReactNode}) {
-  return <div className="fold-body" id={panel.id} inert={!panel.expanded} data-open={panel.expanded}>
+  const body = useTransitionLimit<HTMLDivElement>(panel.expanded)
+  return <div ref={body} className="fold-body" id={panel.id} inert={!panel.expanded} data-open={panel.expanded}>
     <div>{children}</div>
   </div>
 }

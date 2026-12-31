@@ -1,3 +1,4 @@
+import { waitForMap, clickWithStalledTransition } from './interaction-ui.mjs'
 import { selectSeason, pick } from './choice-ui.mjs'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
@@ -19,7 +20,7 @@ try {
     page.on('pageerror',e=>errors.push(e.message))
     page.on('request',req=>{ if(/^https?:/.test(req.url()))errors.push(req.url()) })
     await page.goto(file)
-    await page.waitForSelector('.district.ready .pin.hospital')
+    await waitForMap(page)
     await page.click('.begin')
     await page.keyboard.press('Escape')
     const seek=t=>page.locator('#elapsed').fill(String(t))
@@ -55,41 +56,82 @@ try {
     }else await click('ess')
     assert(!await checked('ess'))
     await click('solar')
-    const position = () => sw('solar').evaluate(button => {
-      const dot=button.querySelector('.switch-thumb')
-      return (dot.getBoundingClientRect().left-button.getBoundingClientRect().left)/button.clientWidth
-    })
-    if (mobile) assert(await position()<.2)
-    else {
-      await page.waitForTimeout(310)
-      assert(await position()<.2)
+    // 손잡이가 멈춘 뒤 실제 화면 좌표를 확인한다. 늦게 도착한 프레임을 OFF로 오판하지 않는다.
+    async function assertSwitch(key, on) {
+      const button = sw(key)
+      await page.waitForFunction(source => {
+        const thumb = document.querySelector('.mix-cell[data-source=' + source + '] .switch-thumb')
+        return thumb && !thumb.getAnimations().length
+      }, key)
+      const state = await button.evaluate(el => {
+        const track = el.getBoundingClientRect()
+        const thumb = el.querySelector('.switch-thumb')
+        const rect = thumb.getBoundingClientRect()
+        return {
+          checked: el.getAttribute('aria-checked'), word: el.querySelector('.switch-word').textContent,
+          left: rect.left - track.left, right: track.right - rect.right,
+          duration: getComputedStyle(thumb).transitionDuration,
+        }
+      })
+      assert.equal(state.checked, String(on), key)
+      assert.equal(state.word, on ? 'ON' : 'OFF', key)
+      assert.equal(state.duration, mobile ? '0s' : '0.23s')
+      // 양쪽 끝 여백은 3 CSS px이다. 부분 이동이나 방향이 뒤집힌 상태도 검출한다.
+      assert(Math.abs((on ? state.right : state.left) - 3) < 1, key + ' ' + JSON.stringify(state))
     }
+    await assertSwitch('ess',false)
+    await assertSwitch('solar',false)
+    assert.equal(await read('solar'),'0 kW')
     await disabled('ess')
     assert.equal(await read('generator'),'599 kW')
     await click('generator')
     assert.equal(await page.innerText('.mix-total em'),'· 0%')
     await click('solar')
     assert.equal(await page.innerText('.mix-total em'),'· 100%')
-    await page.waitForTimeout(310)
-    assert(await position()>.5)
+    await assertSwitch('solar',true)
+    assert.equal(await read('solar'),'599 kW')
+    if (!mobile) {
+      for (const on of [false,true]) {
+        await clickWithStalledTransition(sw('solar'), '.mix-cell[data-source=solar] .switch-thumb')
+        await assertSwitch('solar',on)
+        assert.equal(await read('solar'),on ? '599 kW' : '0 kW')
+      }
+    }
+    // 연속 클릭 시 중간 전환을 취소해도 최종 선택이 손잡이와 실제 출력에 함께 반영돼야 한다.
+    for (const on of [false,true]) {
+      await sw('solar').evaluate(async button => {
+        for (let i=0; i<3; i++) {
+          button.click()
+          await Promise.resolve()
+          const slide = button.querySelector('.switch-thumb').getAnimations()[0]
+          if (slide) slide.currentTime = 70
+        }
+      })
+      await assertSwitch('solar',on)
+      assert.equal(await read('solar'),on ? '599 kW' : '0 kW')
+    }
     await page.click('.undo-devices')
     assert(await checked('generator') && await checked('ess'))
+    await assertSwitch('generator',true)
+    await assertSwitch('ess',true)
     await pick(page,'scenario','MAR2026')
     await pick(page,'charge','B1-B2')
     await seek(44)
     assert(await sw('grid').isEnabled())
     assert.equal(await read('grid'),'0 kW')
     await click('grid')
+    await assertSwitch('grid',false)
     await disabled('ess solar')
     await seek(45)
     assert.equal(await read('grid'),'0 kW')
     await click('grid')
+    await assertSwitch('grid',true)
     assert.equal(await read('grid'),'511 kW')
     assert(await sw('ess').isEnabled())
     await seek(96)
     await disabled('grid solar generator ess')
     await page.close()
-    console.log(mobile?'Chrome 390 터치 · 동작 줄이기':'Chrome 1440 마우스 · 키보드','대표일 6개 시간 경계, 수동 중단·재공급·초기화 및 복전 확인')
+    console.log(mobile?'Chrome 390 터치 · 동작 줄이기':'Chrome 1440 마우스 · 키보드','대표일 6개 시간 경계, 손잡이 양방향·연속 전환, 수동 중단·재공급·초기화 및 복전 확인')
   }
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

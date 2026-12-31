@@ -25,7 +25,11 @@
 }
 .mix .feed-switch::before { content:""; position:absolute; inset:-6px -3px; border-radius:12px; }
 .mix .switch-word { position:absolute; right: 11%; font-variant-numeric:normal; }
-.mix .switch-thumb { position:absolute; left:3px; width:var(--dot); height:var(--dot); border-radius:50%; background:white; box-shadow:0 1px 3px #06233445; }
+/* ON/OFF 문구와 손잡이가 같은 Radix 상태를 따른다. 전환을 중단해도 이전 위치가 남지 않는다. */
+.mix .switch-thumb {
+  transform:translateX(0); transition:transform .23s cubic-bezier(.22,1,.36,1);
+  position:absolute; left:3px; width:var(--dot); height:var(--dot); border-radius:50%; background:white; box-shadow:0 1px 3px #06233445; }
+.mix .feed-switch[data-state=checked] .switch-thumb { transform:translateX(140%); }
 .mix .feed-switch[data-state=checked] { background-color:#008568; }
 .mix .feed-switch[data-state=checked] .switch-word { left:13%; right:auto; }
 .mix .feed-switch:hover:not(:disabled) { box-shadow:0 0 0 4px #14739424; background-color:#506881; }
@@ -33,7 +37,7 @@
 .mix .feed-switch:disabled { cursor:not-allowed; background:#dce5ed; color:#465d72; opacity:1; }
 .mix .feed-switch[data-state=checked]:disabled { background:#c6e8df; color:#155448; }
 .mix .feed-switch:disabled .switch-thumb { box-shadow:none; }
-@media(prefers-reduced-motion:reduce) { .mix .feed-switch { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .mix .feed-switch, .mix .switch-thumb { transition:none; } }
 @container powerbar (max-width: 940px) {
   .mix .solar-fact time, .mix .undo-devices span { display:none; }
   .mix .feed-switch { --dot: 15px; font-size:8px; }

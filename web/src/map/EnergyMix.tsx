@@ -1,6 +1,5 @@
 import * as Switch from '@radix-ui/react-switch'
-import { useLayoutEffect, useRef } from 'react'
-import { animate } from 'motion/mini'
+import { useTransitionLimit } from '../components/useTransitionLimit'
 import { modeLabel, type SelectedRun } from '../simulation/selectors'
 import { Icon } from '../components/Icon'
 import { tolerance } from '../simulation/comparison'
@@ -18,18 +17,7 @@ type Props = { panel: ReturnType<typeof useDisclosure>; chargingPair: boolean; r
 type ToggleProps = { label: string; checked: boolean; lock: string; hint: string; onChange: (on: boolean) => void }
 
 function Toggle({ label, checked, lock, hint, onChange }: ToggleProps) {
-  const thumb = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    const el = thumb.current!
-    const transform = checked ? 'translateX(140%)' : 'translateX(0%)'
-    if (!el.style.transform || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.style.transform = transform
-      return
-    }
-    // 도중에 반대쪽을 눌러도 현재 위치에서 다시 이어 간다. 지도 재렌더링과 분리한 합성 애니메이션이다.
-    const slide = animate(el, { transform }, { duration: .23, ease: [.22, 1, .36, 1] })
-    return () => slide.stop()
-  }, [checked])
+  const thumb = useTransitionLimit<HTMLSpanElement>(checked)
   return <Switch.Root className="feed-switch" aria-label={label + ' 사용'} disabled={!!lock}
     checked={checked} onCheckedChange={onChange} title={lock || hint} aria-description={lock || hint}>
     <span aria-hidden="true" className="switch-word">{checked ? 'ON' : 'OFF'}</span>

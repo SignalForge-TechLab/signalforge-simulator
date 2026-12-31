@@ -211,6 +211,7 @@ npm --prefix web run check
 | `npm run build:offline` | 단일 파일 `web/dist-offline/SignalForge.html` 생성 |
 | `npm run test:browser` | 생성한 HTML로 Chrome에서 지도, 수치, 시간 조작, 상세 분석과 정적 대체 화면 확인 |
 | `npm run test:map` | 첫 장면과 다시 보기를 각각 끝까지 재생해 자동 시작·시점 보존을 확인하고 조명·전력 흐름·전경 전환·지도 이동과 배율 제한 검사 |
+| `npm run test:interaction` | 오프라인 빌드 후 [설비 스위치·패널 접기·지도 시점 복원](docs/steps/14-20/README.md) 검사. PR에서는 Windows Chrome으로도 실행 |
 | `npm run test:controls` | 오프라인 빌드 후 시작 설정·전원·우선순위·접기·선택창을 Chrome에서 검사 |
 | `npm run check:demo` | 단위 테스트, 일반·오프라인 빌드, 브라우저·지도·운전 조작 검사. 로컬 Chrome 필요 |
 | `node scripts/profile-fast.mjs` | 오프라인 빌드 후 24~88시간을 8배속으로 재생해 화면 갱신 간격과 시간별 행 누락 여부 검사 |
