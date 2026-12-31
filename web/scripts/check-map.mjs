@@ -1,3 +1,4 @@
+import { pick } from './choice-ui.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
@@ -20,6 +21,7 @@ async function open(width, touch) {
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(target)
   await page.waitForSelector('.district.ready .pin.hospital')
+  await page.click('.begin')
   return page
 }
 const camera = page => page.locator('.map-viewport').evaluate(el=>({
@@ -55,13 +57,13 @@ try {
   assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
   await page.waitForSelector('.impact-canvas[data-scene=flight]')
   assert.equal(await page.getAttribute('.play', 'aria-label'), '일시정지')
-  assert.equal(await page.inputValue('.speed select'), '1')
+  assert.equal(await page.getAttribute('[data-picker=speed]','data-value'), '1')
   await page.waitForFunction(()=>document.querySelector('#elapsed').value==='1')
-  await page.selectOption('.speed select','8')
+  await pick(page,'speed','8')
   await page.waitForSelector('.result.A[data-state=off]')
   await page.click('.play')
   assert.equal(await page.getAttribute('.result.B1','data-state'), 'full')
-  await page.selectOption('.speed select','1')
+  await pick(page,'speed','1')
   await seek(24)
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
   console.log('첫 피격 장면 중 0시간 유지, 종료 후 1배속 자동 재생과 A의 첫 공급 중단 확인')
@@ -92,7 +94,7 @@ try {
   assert.equal(await page.getAttribute('[aria-label="피해 흔적"]','aria-pressed'),'true')
   assert.equal(await page.inputValue('#elapsed'),'24')
   // 8배속 도중 연출을 다시 볼 때 시뮬레이션은 그 시각에서 정지해야 한다.
-  await page.selectOption('.speed select','8')
+  await pick(page,'speed','8')
   await page.click('.play')
   await page.waitForFunction(()=>Number(document.querySelector('#elapsed').value)>24)
   await page.click('[aria-label="가상 피격 장면 다시 보기"]')
@@ -104,7 +106,7 @@ try {
   await page.waitForSelector('.impact-canvas[data-scene=embers]', { timeout: 25000 })
   assert.equal(await page.inputValue('#elapsed'), frozen)
   assert.equal(await page.getAttribute('.play','aria-label'), '재생')
-  await page.selectOption('.speed select','1')
+  await pick(page,'speed','1')
   await seek(24)
   await page.click('[aria-label="3D 전경"]')
   await page.waitForSelector('.district[data-overview=true]')
@@ -162,6 +164,11 @@ try {
   await seek(49)
   assert.equal(await state(),'off')
   assert(await alarm())
+  await seek(55)
+  assert.equal(await state(),'partial')
+  assert.equal(await source(),'solar')
+  assert(!await alarm())
+  assert(await shown('.wire .bead'))
   await seek(58)
   assert.equal(await state(),'full')
   assert(!await alarm())
@@ -185,8 +192,8 @@ try {
   assert.equal(await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length),0)
   console.log('두 지도 스타일, 구역 공급·소등·부분 공급·회복, 밝기 경계 및 동작 줄이기 통과')
 
-  await page.selectOption('.scenario select', 'MAR2026')
-  await page.selectOption('.pairs select', 'A-B2')
+  await pick(page,'scenario', 'MAR2026')
+  await pick(page,'charge', 'A-B2')
   await seek(44)
   assert.equal(await source(), 'ess')
   assert.equal(await tag('ess'), 'ESS 방전 524 kW')
@@ -199,7 +206,7 @@ try {
   assert.equal(await tag('ess'), 'ESS 충전 800 kW')
   assert.equal(await page.getAttribute('.feed[data-source=ess]', 'data-reverse'), 'false')
   assert.match(await flow(), /511 kW.*100%/)
-  await page.selectOption('.scenario select', 'CONT168_FULL')
+  await pick(page,'scenario', 'CONT168_FULL')
   await seek(24)
   await page.click('.map-mode button:first-child')
   assert.equal(await page.locator('.alarm-wave').evaluate(el => el.getAnimations().length), 0)

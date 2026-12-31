@@ -1,3 +1,4 @@
+import { pick } from './choice-ui.mjs'
 // 24→88시간의 같은 64개 행을 재생한다. 도입부와 브라우저 시작 비용은 제외한다.
 // 메시지 코드는 MapLibre GL JS 5.24.2의 로컬 진단용이다. 제품 코드에는 적용하지 않는다.
 import assert from 'node:assert/strict'
@@ -69,11 +70,14 @@ try {
   if (process.env.SF_PROFILE_NO_BLUR === '1') {
     await page.addStyleTag({ content: '.power-lines .pulse, .shine {filter:none!important;}' })
   }
+  await page.click('.begin')
   await page.waitForSelector('.impact-caption')
   await page.click('.jump')
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
+  if (light === 'night') await page.click('[data-light=day]')
   await page.click('[data-light='+light+']')
-  await page.selectOption('.speed select','8')
+  if (await page.locator('[data-picker=speed]').count()) await pick(page,'speed','8')
+  else await page.selectOption('.speed select','8')
   await page.waitForTimeout(2400)
   const before=await metrics()
   const {frames,counts,visited}=await page.evaluate(()=>window.runSample())

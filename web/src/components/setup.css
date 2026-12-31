@@ -1,0 +1,61 @@
+.setup-bar { display:flex; gap:22px; justify-content:space-between; }
+.setup-copy strong { font-size:18px; }
+.setup-copy p { margin:4px 0 0; color:#4b627a; font-size:13px; line-height:1.45; word-break:keep-all; }
+.setup-choice { display:flex; align-items:center; gap:8px; font-size:13px; margin-left:auto; font-weight:680; white-space:nowrap; }
+.setup-choice b { background:#e5eef6; color:#224565; border-radius:6px; padding:5px 7px; }
+.setup-bar .begin {
+  background:linear-gradient(120deg,#e95713,#b53605); color:white; height:48px; gap:8px; font-size:15px;
+  border:0; padding-inline:22px; font-weight:730; white-space:nowrap; box-shadow:0 4px 12px #c2411124;
+}
+.setup-bar .begin:hover:not(:disabled) { filter:brightness(1.08); }
+.setup-bar .begin svg { fill:currentColor; }
+header .fold-toggle {
+  height:36px; border:1px solid #d5e1ec; border-radius:10px; background:white; color:#274359;
+  gap:5px; font-size:12px; padding-inline:9px; white-space:nowrap; flex-shrink:0;
+}
+header .fold-toggle:hover:not(:disabled) { background:#e8f3fe; }
+main[data-setup=true] .theme { margin-left:0; }
+@media(max-width:1280px) { header .fold-toggle span { display:none; } }
+@media(max-width:990px) {
+  header .fold-toggle { padding-inline:6px; }
+  header .about { margin:0; width:27px; }
+  .setup-bar { gap:12px; }
+}
+@media(max-width:850px) {
+  main[data-setup=true] .theme { margin-left:auto; }
+  main .setup-bar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px;
+    position:sticky; bottom:0; z-index:3; background:white; margin-top:auto; padding:11px 14px max(12px,env(safe-area-inset-bottom)); }
+  .setup-bar .begin { grid-area:1/2/3/3; font-size:13px; height:42px; padding:0 13px; gap:4px; }
+  .setup-choice { grid-area:2/1; font-size:11px; margin:0; gap:4px; white-space:normal; word-break:keep-all; }
+  .setup-choice b { padding:3px 5px; }
+  .setup-copy strong { font-size:15px; }
+  .setup-copy p { display:none; }
+  .setup-bar .begin svg {width:14px;}
+}
+@media(max-width:460px) {
+  main header {gap:3px; padding-inline:8px;}
+  main header .brand { font-size:15px; }
+  main header .brand svg { width:23px; }
+  header .fold-toggle {height:31px;width:28px; padding:0; justify-content:center;}
+  main header .trend-open, main header .about { width:25px;}
+  .setup-bar .begin {padding-inline:10px; font-size:12px;}
+}
+@media(max-width:365px) {
+  main header .brand {font-size:13px;}
+  main header .brand svg {width:19px;}
+  main header {padding-inline:6px; gap:2px;}
+  main header .about, main header .trend-open { width:22px; }
+  main header .theme {gap:2px}
+  .setup-bar .begin {padding-inline:8px;}
+}
+/* 컴포넌트를 제거하지 않아 숨긴 동안에도 재생 시계와 개별 선택이 유지된다. */
+main[data-folded=true] { display:block; position:fixed; inset:0; width:100%; height:100dvh; overflow:hidden; }
+main[data-folded=true] header { display:contents; }
+main[data-folded=true] :is(header > :not(.fold-toggle),footer,aside,.map-controls,.mix,.impact-actions,.impact-caption,.site-detail,.pin,.tools,.caption) { display:none; }
+main[data-folded=true] header .fold-toggle { position:fixed; top:max(14px,env(safe-area-inset-top)); right:14px; z-index:20;
+  height:38px; width:auto; padding:0 12px; background:white; color:#173750; box-shadow:0 3px 16px #09274133; }
+main[data-folded=true] header .fold-toggle span {display:inline;}
+main[data-folded=true] .scene,main[data-folded=true] .scene .district {
+  display:block; position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; min-height:0;
+}
+main[data-folded=true] .district { --edge:0px; }

@@ -159,3 +159,25 @@ test('도입부와 후속 장면은 1~2발씩 외곽에서만 발생하고 시�
     for (const [x,y] of points) assert.ok(Math.abs(x)>200 || Math.abs(y)>164)
   }
 })
+
+test('계절과 외부망은 배경 재질만 바꾸며 지도 필터와 발전량 계산을 유지한다', () => {
+  const colors = new Map()
+  const map = {
+    setLight() {},
+    setPaintProperty(id, _, value) { colors.set(id, value) },
+  }
+  const before = selectHour(data,36)
+  for (const [clock,light] of [['day',1],['night',0],['twilight',1/3]]) {
+    setPalette(map,clock,'full',false,light,'summer')
+    const summer = colors.get('land')
+    setPalette(map,clock,'full',false,light,'winter')
+    const winter = colors.get('land')
+    assert.notDeepEqual(summer,winter)
+    setPalette(map,clock,'full',true,light,'winter')
+    if (clock==='day') assert.deepEqual(colors.get('land'),winter)
+    else assert.notDeepEqual(colors.get('land'),winter)
+    setPalette(map,clock,'full',false,light,'summer')
+    assert.deepEqual(colors.get('land'),summer)
+  }
+  assert.deepEqual(selectHour(data,36),before)
+})

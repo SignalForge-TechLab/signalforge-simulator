@@ -1,3 +1,4 @@
+import { supplyBands } from '../src/simulation/trends.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -43,7 +44,7 @@ test('A·B 두 설비 비교에서 복전 충전 선택은 반복 정전에서�
   assert.deepEqual(initialSelection, { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 0 })
   let state = selection(initialSelection, { type: 'time', elapsed: 168 })
   state = selection(state, { type: 'case', id: 'MAR2026' })
-  assert.deepEqual(state, { id: 'MAR2026', pair: 'A-B1', elapsed: 0 })
+  assert.deepEqual(state, { id: 'MAR2026', pair: 'A-B2', elapsed: 0 })
   state = selection(state, { type: 'time', elapsed: 45 })
   state = selection(state, { type: 'pair', pair: 'A-B2' })
   assert.deepEqual(state, { id: 'MAR2026', pair: 'A-B2', elapsed: 45 })
@@ -110,4 +111,24 @@ test('공개본에서 B2 충전 시점·합계, 원자료 추가, 외부 공급,
     damage(altered)
     assert.throws(() => validateComparison(altered))
   }
+})
+
+test('수요 그래프는 1,584개 구간에서 ESS 충전과 구역 부하를 섞지 않는다', () => {
+  let checked = 0
+  for (const s of Object.values(data.cases)) {
+    for (const mode of ['A','B1','B2']) {
+      const {bands} = supplyBands(s, mode)
+      assert.deepEqual(bands.map(b=>b.key),['grid_kwh','generator_kwh','pv_direct_kwh','ess_kwh','unserved_kwh'])
+      for (const [hour,row] of s.conditions[mode].series.entries()) {
+        close(bands.at(-1).edge[hour],s.timeline[hour].demand_kw)
+        close(bands.at(-2).edge[hour],s.timeline[hour].demand_kw-row.unserved_kwh)
+        for (const [index, band] of bands.entries()) {
+          close(band.edge[hour]-(bands[index-1]?.edge[hour]??0),row[band.key])
+          assert.ok(band.path.endsWith('Z') && !band.path.includes('NaN'))
+        }
+        checked++
+      }
+    }
+  }
+  assert.equal(checked,1584)
 })

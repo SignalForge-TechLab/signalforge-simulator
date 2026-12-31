@@ -1,3 +1,4 @@
+import { sources } from './mix.ts'
 import type { Mode, Scenario } from './comparison.ts'
 
 export const metrics = {
@@ -35,4 +36,24 @@ export function linePath(values: number[], interval: boolean, top: number) {
     line += interval ? 'H' + i + 'V' + height : 'L' + i + ' ' + height
   }
   return interval ? line + 'H' + values.length : line
+}
+
+
+// 누적 면적은 각 1시간의 평균 kW다. 태양광·외부망에서 ESS로 보낸 양은
+// 부하의 일부가 아니므로 제외한다. 수요는 합산으로 만들지 않고 입력값을 따로 읽는다.
+export function supplyBands(data: Scenario, mode: Mode) {
+  const demand = data.timeline.map(row => row.demand_kw)
+  const top = axisLimit(demand)
+  const series = data.conditions[mode].series
+  let base = demand.map(() => 0)
+  const bands = sources.map(([key, name, color]) => {
+    const edge = series.map((row, i) => base[i]! + row[key])
+    // 아래쪽 경계를 시간 역순으로 따라가며 닫으면 실제 공급분만 색이 칠해진다.
+    const y = (n: number) => (100 - n / top * 100).toFixed(4)
+    let path = linePath(edge, true, top)
+    for (let i = base.length - 1; i >= 0; i--) path += 'V' + y(base[i]!) + 'H' + i
+    base = edge
+    return { key, name, color, edge, path: path + 'Z' }
+  })
+  return { bands, demandPath: linePath(demand, true, top) }
 }

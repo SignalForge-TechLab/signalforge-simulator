@@ -11,7 +11,11 @@ export const configuration = (mode: Mode) => mode === 'A' ? 'A' : 'B'
 export const equipment = { A: '정전 + 예비 발전기', B: '정전 + 예비 발전기 + 태양광 + ESS' }
 export const modeTitles = { A: '예비 발전기', B1: '예비 발전기 + 태양광 + ESS', B2: '예비 발전기 + 태양광 + ESS' }
 export const chargingRule = { B1: '태양광만', B2: '태양광 + 복전 시 외부 전력' }
-export type ActivePair = Exclude<Pair, 'B1-B2'>
+// 반복 정전에서만 동일 설비 두 가지의 충전 방식끼리 직접 비교한다.
+export type ActivePair = Pair
+export const modeLabel = (mode: Mode, compareCharging: boolean) => compareCharging ? mode : configuration(mode)
+export const modeDetail = (mode: Mode, compareCharging: boolean) =>
+  compareCharging && mode !== 'A' ? chargingRule[mode] + ' 충전' : equipment[configuration(mode)]
 export type Selection = { id: CaseId; pair: ActivePair; elapsed: number }
 export type SelectionAction = { type: 'case'; id: CaseId } | { type: 'pair'; pair: ActivePair } | { type: 'time'; elapsed: number }
 export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 0 }
@@ -20,12 +24,14 @@ export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', e
 export function selection(state: Selection, action: SelectionAction): Selection {
   switch (action.type) {
     case 'case': {
-      return { id: action.id, pair: 'A-B1', elapsed: 0 }
+      // 순환정전에서는 복전 전력을 쓰는 B2를 먼저 보여준다.
+      const { hours, off } = experiments[action.id]
+      return { id: action.id, pair: hours > off ? 'A-B2' : 'A-B1', elapsed: 0 }
     }
     case 'pair': {
       const { hours, off } = experiments[state.id]
       // 연속 정전 중에는 복전 구간이 없으므로 외부 충전은 선택할 수 없다.
-      const pair = action.pair === 'A-B2' && hours > off ? 'A-B2' : 'A-B1'
+      const pair = hours > off ? action.pair : 'A-B1'
       return { ...state, pair }
     }
     case 'time': {

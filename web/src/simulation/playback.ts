@@ -6,6 +6,7 @@ type Speed = typeof speeds[number]
 export type Player = Selection & { playing: boolean; awaitingIntro: boolean; speed: Speed; seekVersion: number }
 export type Action = SelectionAction
   | { type: 'toggle' | 'tick' | 'pause' | 'reset' }
+  | { type: 'begin'; skipIntro: boolean }
   | { type: 'introEnd'; completed: boolean }
   | { type: 'speed'; speed: Speed }
 
@@ -18,6 +19,8 @@ export function playback(state: Player, action: Action): Player {
   const end = experiments[state.id].hours
   switch (action.type) {
     case 'reset': return initialPlayer
+    case 'begin':
+      return { ...state, elapsed: 0, awaitingIntro: !action.skipIntro, playing: action.skipIntro, seekVersion: state.seekVersion + 1 }
     // 첫 진입과 명시적인 초기화에서만 한 번 허용한다. 0시간으로 직접
     // 이동하거나 다시 보기를 마쳐도 지연된 완료 이벤트가 재생을 켜면 안 된다.
     case 'introEnd':

@@ -1,0 +1,81 @@
+/* 한 줄당 하나의 전원. 좁은 화면에서는 스위치만 수치 아래로 옮긴다. */
+.district .mix { container-type: inline-size; container-name: powerbar; }
+.district .mix .mix-heading { gap: 5px; }
+.mix .mix-open, .mix .undo-devices { border: none; background: transparent; padding: 0; height: 26px; font-weight: 750; white-space: nowrap; gap: 4px; }
+.mix .mix-open:hover:not(:disabled) { color: #00648f; background: #e5f5ff; }
+.mix .undo-devices { color: #955309; font-size: 11px; padding: 0 6px; background: #fff1d6; border-radius: 7px; }
+.mix-tools, .solar-options, .solar-fact { display:flex; align-items:center; gap: 7px; }
+.solar-options { font-size:12px; white-space:nowrap; }
+.solar-options .sun-mark { color:#d37005; display:flex; }
+.solar-fact time { color:#5a6f86; font-weight:550; font-variant-numeric:tabular-nums; }
+.solar-fact b { color:#244560; }
+.solar-bars { display:flex; height:20px; align-items:flex-end; gap:1px; margin:0 3px; }
+.solar-bars i { background:#f39c22; width:2px; border-radius:2px; }
+.solar-bars i[data-now=true] { background:#155890; min-height:6px; }
+.mix-cells > .mix-cell { position:relative; padding-inline:clamp(7px, 1.05cqw, 12px); align-content:center; }
+.mix button.mix-total { display:grid; border-left:0; border-right:0; border-bottom:0; text-align:left; height:auto; align-self:stretch; align-content:center; }
+.mix button.mix-total:hover:not(:disabled) { filter:brightness(1.1); background-color:#143656; }
+.mix .feed-switch {
+  --dot: 17px;
+  position:absolute; top:50%; right:clamp(6px, .9cqw, 11px); transform:translateY(-50%);
+  border: none; padding:0; border-radius:99px; font-size:9px; font-weight:800; letter-spacing:-.02em;
+  height:calc(var(--dot) + 6px); width:calc(2.4 * var(--dot) + 6px);
+  color:white; background-color:#63758a; touch-action:manipulation;
+  transition: background-color .2s, box-shadow .2s;
+}
+.mix .feed-switch::before { content:""; position:absolute; inset:-6px -3px; border-radius:12px; }
+.mix .switch-word { position:absolute; right: 11%; font-variant-numeric:normal; }
+.mix .switch-thumb { position:absolute; left:3px; width:var(--dot); height:var(--dot); border-radius:50%; background:white; box-shadow:0 1px 3px #06233445; }
+.mix .feed-switch[data-state=checked] { background-color:#008568; }
+.mix .feed-switch[data-state=checked] .switch-word { left:13%; right:auto; }
+.mix .feed-switch:hover:not(:disabled) { box-shadow:0 0 0 4px #14739424; background-color:#506881; }
+.mix .feed-switch[data-state=checked]:hover:not(:disabled) { background-color:#00755b; }
+.mix .feed-switch:disabled { cursor:not-allowed; background:#dce5ed; color:#465d72; opacity:1; }
+.mix .feed-switch[data-state=checked]:disabled { background:#c6e8df; color:#155448; }
+.mix .feed-switch:disabled .switch-thumb { box-shadow:none; }
+@media(prefers-reduced-motion:reduce) { .mix .feed-switch { transition:none; } }
+@container powerbar (max-width: 940px) {
+  .mix .solar-fact time, .mix .undo-devices span { display:none; }
+  .mix .feed-switch { --dot: 15px; font-size:8px; }
+  .mix .mix-cell strong { font-size:16px; }
+  .mix .mix-clock span { display:none; }
+}
+@container powerbar (max-width: 745px) {
+  .mix .solar-bars, .mix .sun-mark { display:none; }
+  .mix .mix-cell strong { font-size:14px; }
+  .mix .feed-switch { --dot: 14px; font-size:8px; right:4px; }
+  .mix .mix-cell { padding-inline:5px; }
+  .mix .mix-cells > svg { display:none; }
+  .mix .solar-options { gap:4px; font-size:11px; }
+}
+@container powerbar (max-width: 638px) {
+  .mix .mix-cell { text-align:center; justify-items:center; padding-inline:1px; gap:2px; }
+  .mix .feed-switch { position:relative; top:auto; right:auto; transform:none; --dot:15px; margin:2px 0 1px; }
+  .mix button.mix-total { text-align:center; }
+  .mix .mix-cell strong { font-size:13px; }
+  .mix .mix-cell .feed-name { font-size:10px; }
+  .mix .mix-tools, .mix .mix-open { gap:2px; }
+  .mix .solar-fact time { display:none; }
+}
+@container powerbar (min-width:481px) and (max-width:532px) {
+  .mix .solar-fact { display:none; }
+}
+@container powerbar (max-width: 480px) {
+  .district .mix .mix-heading { display:grid; grid-template-columns:1fr auto; gap:0; }
+  .mix .solar-options { grid-row:2; grid-column:1/-1; gap:6px; }
+  .mix .solar-fact { display:flex; margin-left:auto; font-size:10px; gap:5px; }
+  .mix .solar-fact time { display:inline; }
+  .mix .mix-clock { grid-row:1; grid-column:2; }
+  .mix .mix-cell strong { font-size:12px; }
+  .mix .sun-mark { display:flex; }
+  .mix .undo-devices span { display:inline; }
+}
+@container powerbar (max-width: 345px) {
+  .mix .mix-cell .feed-name { font-size:9px; }
+  .mix .mix-cell strong { font-size:11px; }
+  .mix .feed-switch { --dot:14px; }
+  .mix .sun-mark, .mix .undo-devices span { display:none; }
+}
+@media (max-width: 510px) {
+  .scene .district { flex-basis:clamp(425px, 56dvh, 490px); }
+}

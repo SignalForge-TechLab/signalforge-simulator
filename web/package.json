@@ -13,7 +13,8 @@
     "build:offline": "tsc --noEmit && node scripts/build-offline.mjs",
     "test:browser": "node scripts/browser.mjs",
     "test:map": "node --experimental-strip-types scripts/check-map.mjs",
-    "check:demo": "npm run check && npm run build:offline && npm run test:browser && npm run test:map",
+    "test:controls": "node --experimental-strip-types scripts/check-controls.mjs && node scripts/check-priority.mjs && node scripts/check-setup.mjs && node scripts/check-panels.mjs && node scripts/check-choices.mjs && node scripts/check-order-speed.mjs",
+    "check:demo": "npm run check && npm run build:offline && npm run test:browser && npm run test:map && npm run test:controls",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:comparison": "node --experimental-strip-types scripts/export-comparison.mjs",
     "sync:simulation": "node --experimental-strip-types scripts/export-comparison.mjs --research",
@@ -21,7 +22,9 @@
     "check": "npm test && npm run build"
   },
   "dependencies": {
+    "@radix-ui/react-switch": "1.4.8",
     "maplibre-gl": "^5.16.0",
+    "motion": "15.0.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

@@ -7,13 +7,14 @@ import { kw, type PowerFlow } from './power'
 
 // 전선은 공용 배전 구간과 세 갈래로 나눈 가상 배치다. 방향은 부하로 전달되는 전력을 뜻한다.
 // 좌표를 도면에 고정하고 같은 map.project로 다시 그려 드래그·회전·핀치 중에도 접점이 유지된다.
-const start = sites.energy.center
-const junction: XY = [0, -82]
+// 발전기 동편의 분전함에서 병원 앞까지는 공통 선로다. 학교는 운동장 앞을 우회한다.
+const start: XY = [177, -82]
+const junction: XY = [100, 0]
 const lines: XY[][] = [
-  [start, junction],
-  [start, [100,-150], [-178,-150], [-178,-70], [-150,-70]],
-  [junction, [0, 73], [-100, 73], [-100, 54]],
-  [start, [135, -82], [135, 0], [100, 0], [100, 41]],
+  [start, [177, 0], junction],
+  [start, [177,-150], [-178,-150], [-178,-70], [-150,-70]],
+  [junction, [-100,0], [-100,36]],
+  [junction, [100,41]],
 ]
 const offsets: XY[] = [[-100, 53], [-100, 110], [100, 56], [100, 100], [-100, -42], [151, -82]]
 
@@ -40,12 +41,12 @@ function route(points: XY[]) {
 // 화면에 그리는 배선은 가상의 경로이다. 모든 표식은 같은 투영 함수를 공유한다.
 const inputs: XY[][] = [
   [[1550, 0], [200, 0], [200, -82], start],
-  [start, [151, -119]],
-  [[151, -47], start],
+  [start, [177, -119], [159, -119]],
+  [[151, -47], [168, -47], [168,-82], start],
   [[36,-42], start], [[41,-92], start], [[43,-122], start],
 ]
 const feedSources = ['grid', 'ess', 'generator', 'solar', 'solar', 'solar'] as const
-const tagSites: XY[] = [[209, 0], [151, -117], [151, -47], [50, -108]]
+const tagSites: XY[] = [[215, 0], [161, -108], [151, -47], [50, -108]]
 
 export function PowerLines({ map, power, gridOn }: { map: Map | null; power: PowerFlow; gridOn: boolean }) {
   const { state, battery, charge, loads, solarUsed, gridUsed } = power
@@ -114,17 +115,18 @@ export function PowerLines({ map, power, gridOn }: { map: Map | null; power: Pow
         const [x,y] = point(site.center)
         return { x, y: y-22, half: site === sites.energy ? 86 : 89, height: 40 }
       })
+      occupied.push({x:sx,y:sy,half:19,height:21})
       captions.forEach((tag,i) => {
         const [ax,ay] = point(tagSites[i]!)
         const half = Number(tag.dataset.half)
         const dx = i === 3 ? -half : half
-        const spots: XY[] = [[dx,-15],[dx,16],[0,29],[0,-32],[-dx,10]]
+        const spots: XY[] = [[dx,-15],[dx,16],[0,29],[0,-32],[-dx,10],[dx,-44],[dx+33,6],[-dx,39]]
         tag.style.display = 'none'
         if (!tag.textContent || !map || w-left < 635) return
         for (const [ox,oy] of spots) {
           const x = ax + ox, y = ay + oy
           if (x-half < left+24 || x+half > w-20 || y < 85 || y > h-(h > 645 ? 156 : 118)) continue
-          if (x+half > w-78 && y < 251) continue
+          if (x+half > w-78 && y < 300) continue
           if (occupied.some(r => Math.abs(x-r.x) < r.half+half+5 && Math.abs(y-r.y) < r.height+16)) continue
           occupied.push({x,y,half,height:14})
           tag.style.display = ''
