@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type Dispatch } from 'react'
+import { useCallback, useEffect, useReducer, useState, type Dispatch } from 'react'
 import resultUrl from '../public/data/comparison.v2.json?url&no-inline'
 import type { Comparison, Scenario } from './simulation/comparison'
 import { loadComparison } from './simulation/load'
@@ -22,11 +22,16 @@ type ScreenProps = { data: Scenario; view: HourView; capacity: number; lighting:
 function Screen({ data, view, capacity, lighting, current, dispatch }: ScreenProps) {
   // 지도, 카드, 시간 막대 모두 하나의 사례와 구간을 사용한다.
   const { id } = current
+  // 지도 테마나 패널이 바뀌어도 도입부의 애니메이션을 처음부터 다시 만들지 않는다.
+  const onIntroEnd = useCallback((completed: boolean) => {
+    dispatch({ type: 'introEnd', completed })
+  }, [dispatch])
   function seek(elapsed: number) { dispatch({ type: 'time', elapsed }) }
   return (
     <>
       <div className="scene">
-        <District running={current.playing} onPause={() => dispatch({ type: 'pause' })}
+        <District running={current.playing} awaitingIntro={current.awaitingIntro} onIntroEnd={onIntroEnd}
+          onPause={() => dispatch({ type: 'pause' })}
           frameMs={current.playing ? 1000 / current.speed : 300} onSeek={seek} data={data} view={view} lighting={lighting} />
         <ComparisonPanel capacity={capacity} id={id} data={data} view={view} onSeek={seek} playing={current.playing} />
       </div>

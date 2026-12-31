@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 const target = process.env.DEMO_URL ?? pathToFileURL(resolve('dist-offline/SignalForge.html')).href
 const errors = []
 async function open(width, touch) {
-  const page = await browser.newPage({ hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, viewport: {width, height: 900} })
+  const page = await browser.newPage({ hasTouch: touch, reducedMotion: 'no-preference', deviceScaleFactor: touch ? 2 : 1, viewport: {width, height: 900} })
   page.setDefaultTimeout(16000)
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(target)
@@ -49,10 +49,23 @@ try {
   assert(await shown('.wire .bead'))
   assert((await page.locator('.wire .bead').first().evaluate(el=>el.getAnimations().length))>0)
   await page.locator('.impact-caption').waitFor({ state: 'visible' })
-  await page.waitForFunction(() => Number(document.querySelector('.impact-canvas')?.dataset.stage) > 0)
-  await page.click('.impact-caption')
+  // 도입부 길이만큼 시간을 건너뛰지 않도록 실제 장면과 재생 버튼을 함께 확인한다.
+  await page.waitForSelector('.impact-canvas[data-scene=intro][data-stage="8"]', { timeout: 25000 })
+  assert.equal(await page.inputValue('#elapsed'), '0')
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
+  await page.waitForSelector('.impact-canvas[data-scene=flight]')
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '일시정지')
+  assert.equal(await page.inputValue('.speed select'), '1')
+  await page.waitForFunction(()=>document.querySelector('#elapsed').value==='1')
+  await page.selectOption('.speed select','8')
+  await page.waitForSelector('.result.A[data-state=off]')
+  await page.click('.play')
+  assert.equal(await page.getAttribute('.result.B1','data-state'), 'full')
+  await page.selectOption('.speed select','1')
+  await seek(24)
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
-  // 건너뛰어도 잔불은 보이고, 중앙 네 부지의 기준점에는 화염 픽셀이 없어야 한다.
+  console.log('첫 피격 장면 중 0시간 유지, 종료 후 1배속 자동 재생과 A의 첫 공급 중단 확인')
+  // 장면이 끝나도 잔불은 보이고, 중앙 네 부지의 기준점에는 화염 픽셀이 없어야 한다.
   await page.waitForFunction(() => {
     const canvas = document.querySelector('.impact-canvas')
     const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
@@ -88,7 +101,9 @@ try {
   await page.waitForTimeout(420)
   assert.equal(await page.inputValue('#elapsed'), frozen)
   assert.equal(await page.getAttribute('.play','aria-label'), '재생')
-  await page.click('.impact-caption')
+  await page.waitForSelector('.impact-canvas[data-scene=embers]', { timeout: 25000 })
+  assert.equal(await page.inputValue('#elapsed'), frozen)
+  assert.equal(await page.getAttribute('.play','aria-label'), '재생')
   await page.selectOption('.speed select','1')
   await seek(24)
   await page.click('[aria-label="3D 전경"]')
@@ -292,6 +307,11 @@ try {
     assert(from.every((v,i)=>Math.abs(v-to[i])<.5),'전경 복귀 시 배선 좌표 차이는 0.5px 미만')
   }
   await phone.tap('.impact-caption')
+  await phone.waitForSelector('.play[aria-label="일시정지"]')
+  await phone.waitForFunction(()=>Number(document.querySelector('#elapsed').value)>=1)
+  await phone.tap('.jump')
+  assert.equal(await phone.inputValue('#elapsed'), '24')
+  assert.equal(await phone.getAttribute('.play', 'aria-label'), '재생')
   await settle(phone)
   await checkReturn()
   await phone.tap('[aria-label="입체와 평면 전환"]')

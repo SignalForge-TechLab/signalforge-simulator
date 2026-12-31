@@ -14,9 +14,9 @@ export const chargingRule = { B1: '태양광만', B2: '태양광 + 복전 시 �
 export type ActivePair = Exclude<Pair, 'B1-B2'>
 export type Selection = { id: CaseId; pair: ActivePair; elapsed: number }
 export type SelectionAction = { type: 'case'; id: CaseId } | { type: 'pair'; pair: ActivePair } | { type: 'time'; elapsed: number }
-export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 24 }
+export const initialSelection: Selection = { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 0 }
 
-// 새 실험은 0시의 공통 초기 재고부터 비교한다. 첫 화면에만 24시간 시연값을 적용한다.
+// 첫 화면과 새 실험 모두 0시의 초기 재고부터 비교한다.
 export function selection(state: Selection, action: SelectionAction): Selection {
   switch (action.type) {
     case 'case': {

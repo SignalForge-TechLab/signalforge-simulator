@@ -3,21 +3,29 @@ import { initialSelection, selection, type Selection, type SelectionAction } fro
 
 export const speeds = [0.5, 1, 2, 4, 8] as const
 type Speed = typeof speeds[number]
-export type Player = Selection & { playing: boolean; speed: Speed; seekVersion: number }
+export type Player = Selection & { playing: boolean; awaitingIntro: boolean; speed: Speed; seekVersion: number }
 export type Action = SelectionAction
   | { type: 'toggle' | 'tick' | 'pause' | 'reset' }
+  | { type: 'introEnd'; completed: boolean }
   | { type: 'speed'; speed: Speed }
 
-export const initialPlayer: Player = { ...initialSelection, playing: false, speed: 1, seekVersion: 0 }
+export const initialPlayer: Player = {
+  ...initialSelection, playing: false, awaitingIntro: true, speed: 1, seekVersion: 0,
+}
 
 // 1배속은 실제 1초에 모의 1시간이다. 느린 기기에서도 행을 건너뛰지 않는다.
 export function playback(state: Player, action: Action): Player {
   const end = experiments[state.id].hours
   switch (action.type) {
     case 'reset': return initialPlayer
-    case 'pause': return state.playing ? { ...state, playing: false } : state
+    // 첫 진입과 명시적인 초기화에서만 한 번 허용한다. 0시간으로 직접
+    // 이동하거나 다시 보기를 마쳐도 지연된 완료 이벤트가 재생을 켜면 안 된다.
+    case 'introEnd':
+      return state.awaitingIntro ? { ...state, awaitingIntro: false, playing: action.completed } : state
+    case 'pause':
+      return state.playing || state.awaitingIntro ? { ...state, awaitingIntro: false, playing: false } : state
     case 'toggle':
-      return { ...state, playing: !state.playing, elapsed: state.elapsed === end ? 0 : state.elapsed }
+      return { ...state, awaitingIntro: false, playing: !state.playing, elapsed: state.elapsed === end ? 0 : state.elapsed }
     case 'speed':
       if (!speeds.includes(action.speed)) throw new RangeError('지원하지 않는 배속입니다.')
       return { ...state, speed: action.speed }
@@ -30,7 +38,7 @@ export function playback(state: Player, action: Action): Player {
     case 'pair':
     case 'case':
     case 'time':
-      return { ...state, ...selection(state, action), playing: false, seekVersion: state.seekVersion + 1 }
+      return { ...state, ...selection(state, action), awaitingIntro: false, playing: false, seekVersion: state.seekVersion + 1 }
   }
 }
 

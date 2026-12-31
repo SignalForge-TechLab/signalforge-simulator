@@ -16,13 +16,23 @@ import { mapClock, powerFlow, type Lighting } from './power'
 import './district.css'
 import './power.css'
 
-type Props = { running: boolean; onPause: () => void; frameMs: number; data: Scenario; view: HourView; lighting: Lighting; onSeek: (hour: number) => void }
+type Props = {
+  running: boolean
+  awaitingIntro: boolean
+  onIntroEnd: (completed: boolean) => void
+  onPause: () => void
+  frameMs: number
+  data: Scenario
+  view: HourView
+  lighting: Lighting
+  onSeek: (hour: number) => void
+}
 type Action = 'plus' | 'minus' | 'rotate' | 'tilt' | 'home'
 const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ running, onPause, frameMs, data, view, lighting, onSeek }: Props) {
+export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs, data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
@@ -39,6 +49,9 @@ export function District({ running, onPause, frameMs, data, view, lighting, onSe
   const [flat, setFlat] = useState(false)
   const [overview, setOverview] = useState(false)
   const overviewRef = useRef(false)
+  useEffect(() => {
+    if (phase === 'static' && awaitingIntro) onIntroEnd(false)
+  }, [phase, awaitingIntro, onIntroEnd])
   function toggleOverview() {
     select(null)
     const show = !overviewRef.current
@@ -270,7 +283,8 @@ export function District({ running, onPause, frameMs, data, view, lighting, onSe
         data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
-        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current} overview={overview} onOverview={toggleOverview} onReplay={()=>{
+        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current}
+          awaitingIntro={awaitingIntro} onIntroEnd={onIntroEnd} overview={overview} onOverview={toggleOverview} onReplay={()=>{
           // 도입부를 다시 보는 동안에도 연료·시각과 진행 막대의 소수 위치를 보존한다.
           onPause()
           select(null)

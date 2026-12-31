@@ -20,7 +20,7 @@ const browser = await chromium.launch({
 })
 
 try {
-  const context = await browser.newContext({ offline, viewport: { width: 1440, height: 900 } })
+  const context = await browser.newContext({ offline, reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 } })
   const errors = []
   context.on('request', req => {
     if (offline && /^https?:/.test(req.url())) errors.push('외부 연결 ' + req.url().slice(0, 120))
@@ -39,8 +39,15 @@ try {
   await page.goto(target)
   await page.waitForSelector('.district.ready')
   await page.waitForSelector('.pin.hospital')
-  assert.equal(await time(), 24)
+  assert.equal(await time(), 0)
+  assert.deepEqual(await page.locator('.result .status').allTextContents(), ['정상 공급', '정상 공급'])
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
   assert.equal(await page.innerText('.mix-total em'), '· 100%')
+  // 수동 시간 이동은 첫 장면을 끝내고 그 시각에서 멈춘다.
+  await page.click('.jump')
+  assert.equal(await time(), 24)
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
+  assert.equal(await page.locator('.impact-caption').count(), 0)
   await page.click('.map-mode button:first-child')
   assert.equal(await page.innerText('.mix-total em'), '· 0%')
   await page.click('.map-mode button:last-child')
@@ -269,7 +276,11 @@ try {
   assert.equal(await page.inputValue('.scenario select'), 'CONT168_FULL')
   assert.equal(await page.inputValue('.speed select'), '1')
   assert.equal(await page.getAttribute('[data-light=auto]', 'aria-pressed'), 'true')
-  assert.equal(await time(), 24)
+  assert.equal(await time(), 0)
+  await page.waitForSelector('.impact-caption')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.impact-canvas[data-scene=embers]')
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
   await page.click('[data-light=day]')
   await page.click('.trend-open')
   await shot('trends')
@@ -284,6 +295,18 @@ try {
   assert.match(await page.innerText('.plot-note'), /두 조건 모두/)
   await page.keyboard.press('Escape')
   console.log('시설 3개, 상세 지표 4개와 화면 너비 6개 검증')
+  // 첫 화면 복원 시에도 시스템의 동작 줄이기 설정을 존중한다.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.click('.about')
+  await page.click('.reset-demo')
+  await page.waitForSelector('.district.ready .impact-actions')
+  assert.equal(await page.locator('.impact-canvas').count(), 0)
+  assert.equal(await time(), 0)
+  assert.equal(await page.getAttribute('.play', 'aria-label'), '재생')
+  await page.click('.play')
+  await page.waitForFunction(() => +document.querySelector('#elapsed').value >= 1)
+  await page.close()
+  console.log('첫 화면 복원, Esc 중단, 동작 줄이기에서 수동 시작 확인')
   // GPU를 사용할 수 없는 환경에서도 안내와 이름표, 시간 조작을 유지한다.
   const fallback = await context.newPage()
   await fallback.addInitScript(() => {
@@ -309,6 +332,8 @@ try {
   await fallback.evaluate(() => window.restoreData())
   await fallback.click('.notice button')
   await fallback.waitForSelector('.district.static[data-skin=neon]')
+  assert.equal(await fallback.inputValue('#elapsed'), '0')
+  assert.equal(await fallback.getAttribute('.play', 'aria-label'), '재생')
   await fallback.locator('#elapsed').fill('36')
   assert.equal(await fallback.getAttribute('.district', 'data-skin'), 'campus')
   await fallback.locator('#elapsed').fill('24')

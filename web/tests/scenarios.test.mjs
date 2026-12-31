@@ -40,7 +40,7 @@ test('다섯 사례의 세 비교 조합이 시작·종료 포함 모든 경과 
 })
 
 test('A·B 두 설비 비교에서 복전 충전 선택은 반복 정전에서만 가능하고 시각을 유지한다', () => {
-  assert.deepEqual(initialSelection, { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 24 })
+  assert.deepEqual(initialSelection, { id: 'CONT168_FULL', pair: 'A-B1', elapsed: 0 })
   let state = selection(initialSelection, { type: 'time', elapsed: 168 })
   state = selection(state, { type: 'case', id: 'MAR2026' })
   assert.deepEqual(state, { id: 'MAR2026', pair: 'A-B1', elapsed: 0 })

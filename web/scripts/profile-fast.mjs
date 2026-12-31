@@ -69,7 +69,8 @@ try {
   if (process.env.SF_PROFILE_NO_BLUR === '1') {
     await page.addStyleTag({ content: '.power-lines .pulse, .shine {filter:none!important;}' })
   }
-  await page.click('.impact-caption')
+  await page.waitForSelector('.impact-caption')
+  await page.click('.jump')
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
   await page.click('[data-light='+light+']')
   await page.selectOption('.speed select','8')

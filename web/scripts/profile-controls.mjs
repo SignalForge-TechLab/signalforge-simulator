@@ -17,7 +17,8 @@ try {
   const errors = []
   page.on('pageerror', err => errors.push(err))
   await page.goto(pathToFileURL(resolve(process.argv[2] ?? 'dist-offline/SignalForge.html')).href)
-  await page.click('.impact-caption')
+  await page.waitForSelector('.impact-caption')
+  await page.click('.jump')
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
   await page.waitForTimeout(1000)
   assert.equal(await page.inputValue('#elapsed'), '24')

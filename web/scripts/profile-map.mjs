@@ -65,7 +65,10 @@ try {
   await page.goto(pathToFileURL(resolve(file)).href)
   await page.waitForSelector('.impact-caption')
   if (rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-  await sample('intro', () => page.waitForSelector('.impact-canvas[data-scene=embers]'))
+  await sample('intro', () => page.waitForSelector('.impact-caption', { state: 'hidden' }))
+  // 자동 재생이 추가되기 전과 후 모두 24시간의 정지 상태에서 측정한다.
+  await page.click('.jump')
+  await page.waitForSelector('.impact-canvas[data-scene=embers]')
   await page.waitForTimeout(500)
   await sample('idle', () => page.waitForTimeout(3500))
   await page.selectOption('.speed select', '8')
