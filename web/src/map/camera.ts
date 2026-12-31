@@ -8,8 +8,8 @@ export function framing(width: number, height: number, covered: number) {
   // 상단 지도 도구와 첫 시설명이 겹치지 않도록 태블릿의 세로 공간을 확보한다.
   const tools = covered === 0 ? (width > 450 ? 56 : 18) : 0
   // 하단 전력 흐름 패널 위에 센터와 경고등이 보이도록 여백을 확보한다.
-  const bottom = covered === 0 ? 78 : height > 645 ? 111 : 86
-  const scale = Math.min((free - right) / (narrow ? 505 : 554), (height - tools * .6 - bottom) / 357)
+  const bottom = covered === 0 ? (width > 510 ? 123 : 145) : free < 684 ? 136 : height > 645 ? 144 : 118
+  const scale = Math.min((free - right) / (narrow ? 505 : 554), (height - tools * .6 - bottom) / (covered ? 411 : width > 450 ? 409 : 366))
   return {
     center: [0, 0] as [number, number],
     zoom: Math.log2(Math.max(.45, scale) * circumference / 512),
@@ -84,7 +84,7 @@ export function zoomLimits(box: Viewport, pitch: number, bearing: number) {
   const xRoom = Math.max(1, Math.min(ox - left - 10, width - ox - (left ? 65 : 46)))
   const up = Math.max(1, oy - (overview ? 15 : left ? 70 : 49))
   // 하단 흐름 카드와 바깥 여백의 높이는 모바일·태블릿·PC에서 다르다.
-  const footer = left ? bottom + 34 : width > 450 ? 108 : 86
+  const footer = left ? bottom + 34 : width > 510 ? 123 : 145
   const down = Math.max(1, height - oy - (overview ? 12 : footer))
   let inverseScale = 0
   for (const { x, y, z } of block) {

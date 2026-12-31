@@ -255,16 +255,27 @@ export function makeDistrict(): FeatureCollection<Polygon, Shape> {
     }
   }
   // 발전기 세 대와 별도 ESS 구역. 작은 박스의 개수는 실제 저장장치 팩 수와 무관하다.
+  rect(177,-82,7,8,'trim',4)
+  rect(177,-82,8,9,'rim',4.4,4)
   for (const y of [-39,-62,-85]) {
     rect(151,y,32,17,'roof',9)
     rect(151,y,21,12,'trim',9.6,9)
     rect(163,y,4,14,'tile',8,1)
     for (let j=0;j<5;j++) rect(144+j*2,y,1,10,'urbanGlass',10,9.6)
     rect(161,y-8.5,4,.8,'warm',7,3)
+    // 원형 환기구와 배기구를 덧그려 낮은 배터리 컨테이너와 구분한다.
+    shape(round(157,y,3.7,0,12),'urbanGlass',10,9.6)
+    shape(round(157,y,2.5,0,12),'rim',10.2,10)
+    shape(round(139,y+4,1.45,0,8),'pole',12.1,9)
+    for (const angle of [0,1,2,3]) {
+      const u = Math.cos(angle * Math.PI/2), v = Math.sin(angle * Math.PI/2)
+      rect(157 + 1.25*u,y + 1.25*v,1+Math.abs(u),1+Math.abs(v),'glass',10.5,10.2)
+    }
   }
   for (const y of [-106,-119,-132]) for(const x of [142,160]) {
     rect(x,y,15,10,'insulation',5.8)
     rect(x,y,15,10,'roof',6.4,5.8)
+    rect(x,y,14,1.2,'rim',6.6,6.4)
     for(let j=-5;j<=5;j+=2) rect(x+j,y-5,.7,.6,'stone',5,1)
   }
   return shapes

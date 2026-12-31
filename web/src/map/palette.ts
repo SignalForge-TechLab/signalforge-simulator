@@ -56,9 +56,25 @@ export const paints = {
 } as const
 export type Paint = keyof typeof paints
 
+// 계절은 지도 재질만 바꾼다. 패널·피해 흔적·전력선과 시뮬레이션 값은 유지한다.
+export type Season = 'summer' | 'winter'
+const snow: Partial<Record<Paint, readonly [string, string]>> = {
+  ground: ['#ecf3f6','#475974'], lot: ['#f2f5f6','#506583'],
+  lawn: ['#dae7ef','#364864'], park: ['#e6eff3','#354760'],
+  curb: ['#f3f8fa','#61728b'], road: ['#8998a7','#222f46'],
+  water: ['#98bdcf','#152e47'], tree: ['#59827a','#18353e'],
+  leaf: ['#aecbc5','#3b5264'], lightLeaf: ['#f8fdff','#8198ab'],
+  roof: ['#ffffff','#a7bfd7'], urban: ['#edf3f8','#768da7'],
+  tile: ['#fbf6ec','#8b99ae'], clay: ['#fdfbf8','#8095b2'],
+  slate: ['#d7e4ee','#597592'], court: ['#b0ced1','#335563'],
+  track: ['#d6b6a7','#604656'], greenRoof: ['#b9dbd8','#53727e'],
+  blueRoof: ['#b8d9ef','#496c93'], trim: ['#b4c9d8','#536984'],
+  stone: ['#e1eaf1','#51647b'], shadow: ['#6b849c','#071427'],
+}
+
 // 새벽과 노을은 밝기에 따라 색을 보간하고, 중간 시각의 지면에 따뜻한 빛을 보탠다.
-export function tone(paint: Paint, theme: Theme, daylight = .5) {
-  const [a, b] = paints[paint]
+export function tone(paint: Paint, theme: Theme, daylight = .5, season: Season = 'summer') {
+  const [a, b] = (season === 'winter' && snow[paint]) || paints[paint]
   if (theme !== 'twilight') return theme === 'day' ? a : b
   const warm = Math.sin(Math.PI * daylight)
   const rgb = [1,3,5].map(i => Math.max(0, Math.min(255, Math.round(

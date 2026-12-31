@@ -1,7 +1,7 @@
 import type { Map, StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 import { waves } from './scenePlan.ts'
 import { makeDistrict } from './geometry.ts'
-import { paints, tone, type Paint } from './palette.ts'
+import { paints, tone, type Paint, type Season } from './palette.ts'
 import type { SiteId, Theme } from './sites.ts'
 import type { Supply } from './power.ts'
 
@@ -11,8 +11,8 @@ const light = (theme: Theme): StyleSpecification['light'] => ({
 })
 
 // 한 번 만든 지오메트리에 재질만 적용한다. 시설의 조명 상태와 주변 건물의 시각을 분리한다.
-function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number) {
-  const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme, daylight)]))
+function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number, season: Season = 'summer') {
+  const palette = Object.fromEntries((Object.keys(paints) as Paint[]).map(k => [k, tone(k, theme, daylight, season)]))
   // 가상 단지 외부의 조명은 외부망 연결 상태만 반영한다.
   if (gridOn && theme !== 'day') {
     if ((daylight ?? 0) < .5) palette.porch = '#ffdb8b'
@@ -30,19 +30,20 @@ function colors(theme: Theme, supply: Supply, gridOn: boolean, daylight?: number
   const dim = (supply === 'off' || supply === 'idle') && lowLight
   const urban: ExpressionSpecification = ['case', ['==', ['get','paint'], 'roof'], palette.urban!, land]
   const solid: ExpressionSpecification = ['case', ['has','site'],
-    ['match', ['get','paint'], ['panes','warm'], glow, 'rim', edge,
+    ['match', ['get','paint'], 'panes', lowLight && (daylight ?? 0) < .5 ? glow : land, 'warm', glow, 'rim', edge,
       'glass', dim ? '#101826' : lowLight ? '#3e516a' : land,
       'insulation', dim ? '#1f3548' : lowLight ? '#82f5fa' : land,
       'cell', supply === 'full' ? (theme === 'night' ? '#66d5ff' : '#64add9') : '#364565',
-      ['roof','greenRoof','blueRoof','trim'], dim ? '#28364a' : lowLight ? ['match',['get','paint'],'roof','#acb6c6',land] : land,
+      ['roof','greenRoof','blueRoof','trim'], dim ? '#253448' : lowLight ? ['match',['get','paint'],'roof',season === 'winter' ? '#d0dfeb' : '#adbdd0','greenRoof','#507e73','blueRoof','#4c79a3',land] : land,
+      ['lot','lawn','court'], dim ? '#111c2c' : land,
       'panel', dim ? '#101d31' : land, land],
     // 주변 건물이 주 시설보다 밝아지지 않도록 조절한다.
     urban]
   return { ground: ground!, land, solid, urban }
 }
 
-export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number, initialStage = waves.length): StyleSpecification {
-  const ink = colors(theme, supply, gridOn, daylight)
+export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number, initialStage = waves.length, season: Season = 'summer'): StyleSpecification {
+  const ink = colors(theme, supply, gridOn, daylight, season)
   // 피해 단계가 달라져도 중앙 시설과 도로의 타일은 다시 처리하지 않는다.
   const { features } = makeDistrict()
   const fixed = features.filter(f => !f.properties.variant)
@@ -82,8 +83,8 @@ export function mapStyle(theme: Theme, supply: Supply = 'full', gridOn = false, 
   }
 }
 
-export function setPalette(map: Map, theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number) {
-  const ink = colors(theme, supply, gridOn, daylight)
+export function setPalette(map: Map, theme: Theme, supply: Supply = 'full', gridOn = false, daylight?: number, season: Season = 'summer') {
+  const ink = colors(theme, supply, gridOn, daylight, season)
   map.setPaintProperty('base', 'background-color', ink.ground)
   for (const id of ['land', 'shadow', 'sites', 'perimeter-land', 'perimeter-shadow']) map.setPaintProperty(id, 'fill-color', ink.land)
   map.setPaintProperty('outline', 'line-color', ink.land)

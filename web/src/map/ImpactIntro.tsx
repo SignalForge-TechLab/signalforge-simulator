@@ -52,10 +52,10 @@ export function ImpactIntro({ map, awaitingIntro, onIntroEnd, onReplay, overview
     if (!playing) return
     const stop=()=>finish(false)
     const key=(e:KeyboardEvent)=>{
-      if ((e.key===' ' || e.key==='Enter') && (e.target as Element)?.closest?.('.impact-caption')) return
+      if ((e.key===' ' || e.key==='Enter') && (e.target as Element)?.closest?.('.impact-caption,.fold-toggle')) return
       if (['Escape',' ','Enter','ArrowLeft','ArrowRight'].includes(e.key)) stop()
     }
-    const skip=(e:Event)=>{ if (!(e.target as Element)?.closest?.('.impact-caption')) stop() }
+    const skip=(e:Event)=>{ if (!(e.target as Element)?.closest?.('.impact-caption,.fold-toggle')) stop() }
     document.addEventListener('keydown',key)
     document.addEventListener('pointerdown',skip,true)
     document.addEventListener('wheel',skip)

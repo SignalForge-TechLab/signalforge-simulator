@@ -19,18 +19,18 @@
 .impact-actions button[aria-pressed=true] { color:#9b4316; background:#fff0e5; }
 @media (max-width:1190px) {
   .impact-actions span { display:none; }
-  .impact-actions,.impact-caption { top:12px; right:56px; }
+  .impact-actions,.impact-caption { top:12px; right:calc(var(--gutter) + 54px); }
   .impact-actions button { padding:0 6px; height:26px; }
 }
 @media (min-width:851px) and (max-width:1040px), (max-width:608px) {
   .impact-actions { top:204px; right:12px; flex-direction:column; padding:0; gap:0; }
   .impact-actions button { width:36px; height:34px; justify-content:center; }
-  .impact-caption { top:auto; bottom:112px; right:12px; height:30px; font-size:11px; padding:0 8px; }
+  .impact-caption { top:auto; bottom:149px; right:12px; height:30px; font-size:11px; padding:0 8px; }
 }
 @media (max-width:540px) {
   .impact-actions { right:8px; top:195px; }
   .impact-actions button { width:33px; height:26px; }
-  .impact-caption { bottom:97px; right:auto; left:9px; }
+  .impact-caption { bottom:158px; right:auto; left:9px; }
 }
 @media (max-width:360px) {
   .impact-caption { gap:3px; padding:0 6px; }

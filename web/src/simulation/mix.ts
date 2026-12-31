@@ -3,8 +3,8 @@ import { gridPeriods } from './selectors.ts'
 
 export const sources = [
   ['grid_kwh', '외부망', '#518ee2'],
-  ['generator_kwh', '발전기', '#74869b'],
-  ['pv_direct_kwh', '태양광', '#ed9b18'],
+  ['generator_kwh', '발전기', '#9763e8'],
+  ['pv_direct_kwh', '태양광', '#f3b21e'],
   ['ess_kwh', 'ESS', '#00ab86'],
   ['unserved_kwh', '미공급', '#e7523e'],
 ] as const

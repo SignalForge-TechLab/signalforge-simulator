@@ -410,7 +410,9 @@ export function createImpactRenderer(canvas:HTMLCanvasElement, map:DistrictMap) 
         if (x < -108*scale || x > w+84*scale || y < -72*scale || y > h+184*scale) continue
         ctx.save()
         ctx.translate(x,y)
-        ctx.scale(scale*sx,scale*sy)
+        // 도입부 이후에는 멀리 보이는 잔불만 남겨 시설과 전선의 밝기를 읽기 쉽게 한다.
+        const distance = intro === null ? .62 : 1
+        ctx.scale(scale*sx*distance,scale*sy*distance)
         smoulder(ctx,fire,seed,alpha*clamp((t-start)/.92))
         ctx.restore()
       }

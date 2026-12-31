@@ -115,7 +115,6 @@ dialog a { color: #055d92; }
   .brand { font-size: 18px; gap: 5px; }
   .brand svg { width: 27px; }
   h1 { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .scenario { font-size: 12px; gap: 4px; }
   .about { width: 32px; }
   main { display: flex; flex-direction: column; }
   .scene { display: flex; flex-direction: column; align-items: stretch; flex: 1; padding: 0; overflow: visible; }
@@ -152,7 +151,6 @@ dialog a { color: #055d92; }
   .result { padding-right: 6px; }
   .result + .result { padding-right: 0; padding-left: 6px; }
   .fuel strong { font-size: 14px; }
-  .scenario svg { display: none; }
   dt, dd { font-size: 11px; }
   .brand { font-size: 16px; }
   .gain { font-size: 12px; }
@@ -160,43 +158,57 @@ dialog a { color: #055d92; }
   nav button { padding: 0 8px; }
 }
 
-.theme { padding: 3px; background: #eef3f7; display: flex; border-radius: 12px; }
-.theme button { height: 34px; border: 0; padding: 0 9px; gap: 4px; border-radius: 9px; color: var(--muted); background: transparent; font-size: 13px; white-space: nowrap; }
-.theme button[aria-pressed=true] { background: white; color: #17334b; box-shadow: 0 1px 5px #0a223725; }
-.theme button[aria-pressed=true] svg { color: #dc580f; }
-header .about { margin-left: -8px; }
-@media (max-width: 1240px) { .theme button { padding: 0 7px; } }
-@media (max-width: 990px) { .theme button svg { display: none; } }
-@media (max-width: 850px) { header .about { margin-left: 0; } }
-@media (max-width: 540px) {
-  .theme button { font-size: 12px; height: 30px; padding: 0 7px; }
+/* 주·야간은 지도 표현만 바꾸고, 계절은 태양광 대표일도 바꾼다. */
+.theme { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.theme .day-toggle, .season-picker {
+  border-radius:11px; border:1px solid #d7e2eb; font-size:13px; font-weight:700;
+  display:inline-flex; align-items:center; gap:6px; padding:0 11px; height:40px;
+  white-space:nowrap; cursor:pointer; background:white; color:#223c55;
 }
-@media (max-width: 375px) { .theme button { padding: 0 5px; } }
+.theme .day-toggle { transition:background-color .22s, color .22s; }
+.theme .day-toggle[data-night=true] { background:#203953; color:white; border-color:#203953; }
+.theme .day-toggle[data-night=true]:hover { background:#2c4968; }
+.sky-track { width:33px; height:20px; border-radius:11px; padding:2px; background:#ffe3ae; transition:background-color .22s; }
+.sky-track span { width:16px; height:16px; border-radius:50%; color:#cf5e01; display:grid; place-items:center; background:white;
+  box-shadow:0 1px 3px #10243525; transition:transform .23s cubic-bezier(.22,1,.36,1); }
+[data-night=true] .sky-track { background:#627eaa; }
+[data-night=true] .sky-track span { transform:translateX(13px); color:#334c8c; }
+.season-picker { position:relative; }
+.season-picker span { font-weight:550; color:#566e83; }
+.season-picker b { font-weight:760; }
+.season-picker:hover { background:var(--hover); }
+.season-picker[data-season=winter] { background:#edf5ff; color:#285ea4; border-color:#c5dcf5; }
+.season-picker[data-season=summer] { background:#edfaf3; color:#0b7757; border-color:#c4e8d6; }
+header .about { margin-left:-8px; }
+@media (max-width:1130px) {
+  .theme {gap:5px}
+  .theme .day-toggle, .season-picker {padding:0 8px; gap:4px; font-size:12px; height:36px;}
+}
+@media (max-width:990px) {
+  .season-picker span {display:none}
+}
+@media (max-width:850px) { header .about { margin-left:0; } }
+@media (max-width:455px) {
+  .theme .day-toggle, .season-picker { height:33px; padding:0 6px; gap:3px; }
+  .theme { gap:4px; }
+  main header { gap:4px; padding-inline:10px; }
+  main header .brand { font-size:16px; gap:3px; }
+  main header .trend-open { width:30px; }
+  main header .about { width:27px; height:34px; }
+  .theme .day-toggle, .season-picker {font-size:12px;}
+}
+@media (max-width:383px) {
+  .season-picker > svg:first-child {display:none}
+  main header .brand {font-size:15px;}
+  header .theme .day-toggle, .season-picker {padding:0 4px;}
+  .sky-track {width:20px}
+  [data-night=true] .sky-track span {transform:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .theme .day-toggle, .sky-track, .sky-track span {transition:none;}
+}
 /* 시나리오와 조건 선택은 지도 위에 떠 있는 레이어와 독립적으로 유지한다. */
-.experiments, .pairs { display: flex; align-items: center; }
-.experiments { margin-left: auto; gap: 12px; }
-.scenario { position: relative; }
-.scenario svg { position: absolute; pointer-events: none; }
-.scenario svg:first-child { left: 12px; color: var(--muted); }
-.scenario svg:last-child { right: 10px; }
-.scenario select {
-  appearance: none; border: 1px solid var(--rule); color: inherit; cursor: pointer;
-  padding: 0 32px 0 37px; background: var(--paper); border-radius: 11px;
-  font: inherit; font-size: 14px; font-weight: 650; height: 40px; letter-spacing: -.025em;
-}
-.scenario select:hover { border-color: var(--muted); }
-.pairs { padding: 3px 8px; border-radius: 11px; background: #eef3f7; gap: 5px; color:#233e55; min-width:0; }
-.pairs b { font-size:13px; white-space:nowrap; }
-.pairs select { font:inherit; font-weight:650; font-size:13px; height:34px; border:0; color:inherit; background:transparent; cursor:pointer; min-width:0; }
-.pairs select:disabled { opacity:1; cursor:default; appearance:none; color:#405b70; -webkit-text-fill-color:#405b70; }
-@media (max-width:850px) {
-  .pairs { justify-content:center; }
-  .pairs select, .pairs b { font-size:12px; }
-}
-@media (max-width:400px) {
-  .pairs { padding-inline:4px; gap:1px; }
-  .pairs select, .pairs b { font-size:11px; }
-}
+.experiments { display:flex; align-items:center; margin-left:auto; gap:12px; }
 .context, .grid-total { font-size: 13px; color: var(--muted); display: flex; align-items: center; }
 .context { gap: 10px; margin-top: 7px; }
 .context i { height: 11px; width: 1px; background: var(--rule); }
@@ -257,8 +269,6 @@ table td { font-weight: 650; }
   header { flex-wrap: wrap; height: auto; padding-block: 9px; }
   .theme { margin-left: auto; }
   .experiments { order: 4; width: 100%; gap: 9px; }
-  .pairs { flex: 1; }
-  .scenario select { font-size: 13px; }
   .context, .grid-total { font-size: 12px; margin-top: 3px; }
   .grid-total { padding-top: 4px; }
   .gain { padding-block: 7px; }
@@ -267,10 +277,6 @@ table td { font-weight: 650; }
 }
 @media (max-width: 560px) {
   .experiments { gap: 6px; }
-  .scenario { width: 45%; }
-  .scenario svg:first-child { display: none; }
-  .scenario select { font-size: 12px; width: 100%; height: 37px; padding: 0 19px 0 7px; }
-  .scenario svg:last-child { right: 4px; }
   .runs { grid-template-columns: repeat(2,minmax(0, 1fr)); }
   .result { padding-right: 9px; }
   .result + .result { padding-left: 9px; }
@@ -282,7 +288,6 @@ table td { font-weight: 650; }
   .summary th { max-width: 86px; word-break: keep-all; }
 }
 @media (max-width: 385px) {
-  .scenario select { padding-inline: 4px; font-size: 11px; appearance: auto; }
   .legend { font-size: 10px; margin-right: 2px; }
   .legend span::before { margin-right: 3px; }
   .result .fuel { font-size: 11px; }
@@ -331,9 +336,10 @@ table td { font-weight: 650; }
 .play:hover:not(:disabled) { background: #be4109; }
 .play svg { stroke-width: 2.8; }
 .play svg path[d^="M7"] { fill: currentColor; }
-.speed { display: flex; align-items: center; position: relative; }
-.speed select { font: inherit; font-size: 14px; font-weight: 700; appearance: none; border: 1px solid var(--rule); border-radius: 9px; color: inherit; background: var(--paper); width: 67px; padding: 0 19px 0 8px; height: 40px; cursor: pointer; }
-.speed svg { position: absolute; right: 7px; pointer-events: none; }
+button.speed {
+  height:40px; width:67px; padding:0 6px; gap:5px; font-size:14px; font-weight:700;
+  color:#223c55; border-color:#d7e2eb; border-radius:10px; font-variant-numeric:tabular-nums;
+}
 .shortage { border: none; font-weight: 680; padding: 0; border-radius: 3px; height: auto; color: #17639d; }
 footer { gap: clamp(14px, 2vw, 36px); }
 nav button { padding-inline: 10px; }
@@ -375,7 +381,7 @@ dialog .reset-demo { width: auto; height: 34px; padding: 0 11px; gap: 6px; color
   nav .jump { min-width: 72px; font-size: 12px; gap: 3px; }
 }
 
-/* 3개 밝기 버튼이 추가되어도 지도와 비교 카드를 같은 폭 안에 유지한다. */
+/* 좁은 화면에서는 지도와 비교 카드를 같은 폭 안에 유지한다. */
 @media (min-width: 851px) and (max-width: 990px) {
   main header { gap: 7px; padding-inline: 12px; }
   .theme button { padding-inline: 6px; }

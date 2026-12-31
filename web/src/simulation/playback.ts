@@ -5,7 +5,9 @@ export const speeds = [0.5, 1, 2, 4, 8] as const
 type Speed = typeof speeds[number]
 export type Player = Selection & { playing: boolean; awaitingIntro: boolean; speed: Speed; seekVersion: number }
 export type Action = SelectionAction
-  | { type: 'toggle' | 'tick' | 'pause' | 'reset' }
+  | { type: 'toggle' | 'tick' | 'reset' }
+  | { type: 'pause'; at?: number }
+  | { type: 'begin'; skipIntro: boolean }
   | { type: 'introEnd'; completed: boolean }
   | { type: 'speed'; speed: Speed }
 
@@ -18,11 +20,18 @@ export function playback(state: Player, action: Action): Player {
   const end = experiments[state.id].hours
   switch (action.type) {
     case 'reset': return initialPlayer
+    case 'begin':
+      return { ...state, elapsed: 0, awaitingIntro: !action.skipIntro, playing: action.skipIntro, seekVersion: state.seekVersion + 1 }
     // 첫 진입과 명시적인 초기화에서만 한 번 허용한다. 0시간으로 직접
     // 이동하거나 다시 보기를 마쳐도 지연된 완료 이벤트가 재생을 켜면 안 된다.
     case 'introEnd':
       return state.awaitingIntro ? { ...state, awaitingIntro: false, playing: action.completed } : state
     case 'pause':
+      // 선택 직전에 예약된 tick이 먼저 처리돼도 운전 변경과 같은 시간에 멈춘다.
+      // 실제로 시간이 넘어간 경우에만 재생 헤드를 되돌려 일반 정지의 소수부는 유지한다.
+      if (action.at !== undefined && state.elapsed !== action.at) {
+        return playback(state, { type: 'time', elapsed: action.at })
+      }
       return state.playing || state.awaitingIntro ? { ...state, awaitingIntro: false, playing: false } : state
     case 'toggle':
       return { ...state, awaitingIntro: false, playing: !state.playing, elapsed: state.elapsed === end ? 0 : state.elapsed }

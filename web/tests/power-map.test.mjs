@@ -124,7 +124,7 @@ test('잔량이 남아 있어도 부하에 전달되지 않으면 중단이고 �
 test('혼합색은 부하에 보낸 전력에만 비례하며 충전량에 영향받지 않는다', () => {
   const row = selectHour(cases.CONT168_FULL,42).B1.flow
   const mixed = powerFlow({...row, ess_kwh:0, generator_kwh:100, pv_direct_kwh:300})
-  assert.equal(mixed.blend,'rgb(235,188,66)')
+  assert.equal(mixed.blend,'rgb(231,166,76)')
   assert.equal(mixed.blend,powerFlow({...row, ess_kwh:0, generator_kwh:100, pv_direct_kwh:300, pv_charge_kwh:20}).blend)
   assert.equal(powerFlow(selectHour(cases.CONT168_FULL,36).B1.flow).blend,undefined)
 })

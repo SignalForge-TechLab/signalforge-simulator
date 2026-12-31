@@ -1,3 +1,4 @@
+import { pick } from './choice-ui.mjs'
 // 시연용 HTML 두 버전을 같은 브라우저에서 비교한다. 수치는 기기와 전원 상태에 따라
 // 달라지므로 일반 테스트의 성공 기준으로 삼지 않는다. 프로젝트 밖으로 전송하는 값은 없다.
 import { chromium } from 'playwright-core'
@@ -71,7 +72,8 @@ try {
   await page.waitForSelector('.impact-canvas[data-scene=embers]')
   await page.waitForTimeout(500)
   await sample('idle', () => page.waitForTimeout(3500))
-  await page.selectOption('.speed select', '8')
+  if (await page.locator('[data-picker=speed]').count()) await pick(page,'speed','8')
+  else await page.selectOption('.speed select','8')
   await page.click('.play')
   await sample('play8', () => page.waitForTimeout(8000))
   await page.click('.play')

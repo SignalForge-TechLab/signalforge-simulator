@@ -21,7 +21,7 @@
 .shine { stroke: var(--shine); stroke-width: 10px; opacity: .20; }
 .core { stroke: var(--wire); stroke-width: 2px; }
 .pulse { stroke-dasharray: .1 43.9; animation: electricity 1.12s linear infinite; }
-@keyframes electricity { to { stroke-dashoffset: -44; } }
+@keyframes electricity { to { stroke-dashoffset: var(--travel, -44); } }
 .bloom { stroke: var(--shine); stroke-width: 11px; opacity: .48; }
 .bead { stroke: var(--bead); stroke-width: 5px; }
 .junction, .node { fill: #fff; stroke: var(--wire); stroke-width: 2; }
@@ -58,6 +58,15 @@
 .map-style { padding: 0 8px 0 2px; color: #007352; }
 [data-skin=neon] .map-style { color: #395ac9; }
 [data-skin=blend] .map-style { color: #af4f13; }
+.map-options .map-style[aria-pressed=true],.map-options .map-style[aria-pressed=true]:hover:not(:disabled) {
+  color: #007352; background:transparent; padding:0 5px 0 2px; height:auto;
+}
+[data-skin=neon] .map-options .map-style[aria-pressed=true] { color:#395ac9; }
+[data-skin=blend] .map-options .map-style[aria-pressed=true] { color:#af4f13; }
+.map-options button.map-style[aria-pressed=false] {
+  color:#24507d; padding:0 6px; background:#e9f3ff; height:26px; font-size:12px;
+}
+@media(max-width:610px){ .map-options button.map-style[aria-pressed=false] {padding:0 3px; font-size:10px} }
 .map-controls [role=group] { display: flex; gap: 2px; }
 .map-controls button {
   height: 31px; border: 0; padding: 0 10px; color: var(--muted);
@@ -90,7 +99,7 @@
   .sim-clock { padding-right: 5px; }
   .map-mode i { display:none; }
   .map-mode strong { padding: 0 3px 0 5px; }
-  .pulse { stroke-dasharray: .1 21.9; animation-duration: 1.6s; }
+  .pulse { --travel:-22; stroke-dasharray: .1 21.9; animation-duration: 1.6s; }
   .bed { stroke-width: 3; }
   .core { stroke-width: 1.4; }
   .bead { stroke-width: 3.5; }
@@ -125,10 +134,10 @@
 }
 
 /* 인입선과 하단 카드는 같은 색이다. 둘 이상의 공급원은 배전선만 가중 혼합한다. */
-[data-source=generator] { --accent: #98a9bb; }
-[data-source=grid] { --accent: #4789fa; }
-[data-source=solar] { --accent: #f4a409; }
-[data-source=ess] { --accent: #00af88; }
+[data-source=generator] { --accent: #9763e8; }
+[data-source=grid] { --accent: #518ee2; }
+[data-source=solar] { --accent: #f3b21e; }
+[data-source=ess] { --accent: #00ab86; }
 .district[data-source=solar], .feed[data-source=solar] {
   --wire: #ffe18a; --wire-edge: #a25802; --shine: #ff9c00; --light: #ffec87;
 }
@@ -140,7 +149,7 @@
 }
 .district[data-supply=partial] .hub { --wire: #ffd590; --shine: #ff9000; --light: #ffc061; }
 .district[data-source=generator],.feed[data-source=generator] {
-  --wire: #dce7ee; --wire-edge: #5b6c83; --shine: #a4b8cd; --light: #dce7ee;
+  --wire: #e2ccff; --wire-edge: #6335b2; --shine: #9151ff; --light: #caa0ff;
 }
 .feed[data-active=false] { display: none; }
 .feed[data-source=grid][data-active=false] { display: inline; }
@@ -178,7 +187,6 @@
   display: grid; gap: 9px; padding: 13px 16px; height: auto; border: none; border-radius: 17px;
   background: white; box-shadow: var(--depth); text-align: left; font-size: 13px; line-height: 1.2;
 }
-.mix:hover:not(:disabled) { background: white; box-shadow: 0 0 0 2px #81c3ff, var(--depth); }
 .mix-heading, .mix-heading b, .mix-cells { display: flex; align-items: center; }
 .mix-heading { justify-content: space-between; font-weight: 650; }
 .mix-heading > span { color: var(--muted); font-size: 12px; }
@@ -242,7 +250,7 @@
 .wire .core { stroke-width:1.65px; }
 [data-supply=partial] .wire .core { stroke-width:1px; }
 [data-supply=partial] .wire .bed { stroke-width:2.5px; }
-[data-supply=partial] .wire .pulse { stroke-dasharray:.1 87.9; }
+[data-supply=partial] .wire .pulse { --travel:-88; stroke-dasharray:.1 87.9; }
 [data-supply=partial] .wire .bead { stroke-width:3.4px; }
 [data-supply=partial] .wire .shine { opacity:.28; }
 [data-supply=partial] .mix-total { background:#a94c06; }
@@ -250,4 +258,17 @@
 @media (max-width:1050px) {
   .mix-total:has(.deficit) > span { font-size:0; }
   .deficit { font-size:10px; }
+}
+[data-lighting=night] .yards .lamp-pool { opacity:.94; }
+[data-lighting=night] .streets .lamp-pool { opacity:.64; }
+[data-lighting=day] .pool { opacity:.08; }
+[data-supply=off] .wire .core { stroke:#8791a1; stroke-dasharray:5 6; stroke-width:1.6px; }
+[data-supply=off] .wire .bed { stroke-dasharray:5 6; }
+@media (max-width:520px) {
+}
+@media (min-width:851px) and (max-width:1040px), (max-width:608px) {
+  .district .tools button { height:30px; }
+}
+@media (max-width:540px) {
+  .district .tools button { height:29px; }
 }

@@ -1,4 +1,5 @@
-import { configuration } from '../simulation/selectors'
+import { useOperation } from '../components/Operation'
+import { modeLabel } from '../simulation/selectors'
 import type { Scenario } from '../simulation/comparison'
 import type { HourView, SelectedRun } from '../simulation/selectors'
 import { supplyMix, percentLabel } from '../simulation/mix'
@@ -8,6 +9,7 @@ import { detail, sites, type SiteId } from './sites'
 type Props = { data: Scenario; view: HourView; id: SiteId; close: () => void; onSeek: (hour: number) => void }
 
 export function SiteDetail({ data, view, id, close, onSeek }: Props) {
+  const { setup } = useOperation()
   const { name, description } = sites[id]
   const stats = id === 'energy' ? null : detail(data.timeline, view.index, id)
   return (
@@ -34,7 +36,7 @@ export function SiteDetail({ data, view, id, close, onSeek }: Props) {
           {stats.values.map((kw, i) => {
             const hour = stats.first + i
             const label = hour + '~' + (hour + 1) + '시간 · ' + kw.toFixed(2) + ' kW'
-            return <button key={i} aria-label={label} title={label} aria-pressed={hour === view.index}
+            return <button disabled={setup} key={i} aria-label={label} title={label} aria-pressed={hour === view.index}
               onClick={() => onSeek(hour)}>
               <span style={{ height: stats.peak ? (kw / stats.peak * 100) + '%' : '0' }} />
             </button>
@@ -64,7 +66,7 @@ function Supply({ view }: { view: HourView }) {
   return <>
     <table>
       <thead><tr><th scope="col">{index}~{index + 1}h · kWh</th>
-        <th scope="col">{configuration(left.mode)}</th><th scope="col">{configuration(right.mode)}</th></tr></thead>
+        <th scope="col">{modeLabel(left.mode, left.mode === 'B1')}</th><th scope="col">{modeLabel(right.mode, left.mode === 'B1')}</th></tr></thead>
       <tbody><tr><th scope="row">구역 공급률</th>
         <td>{percentLabel(left.flow)}</td><td>{percentLabel(right.flow)}</td></tr>{rows.map(([name, read]) =>
         <tr key={name}><th scope="row">{name}</th>

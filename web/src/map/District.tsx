@@ -4,10 +4,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Icon } from '../components/Icon'
 import type { Scenario } from '../simulation/comparison'
 import type { HourView } from '../simulation/selectors'
+import { useDisclosure } from '../components/Disclosure'
 import { EnergyMix } from './EnergyMix'
 import { SiteDetail } from './SiteDetail'
 import { blockCenter, constrainCamera, framing, navigation, zoomLimits } from './camera'
 import { isSite, lngLat, siteIds, sites, type SiteId } from './sites'
+import { useOperation } from '../components/Operation'
 import { mapStyle, outline, setPalette } from './style'
 import { ImpactIntro } from './ImpactIntro'
 import { PowerLines } from './PowerLines'
@@ -17,6 +19,9 @@ import './district.css'
 import './power.css'
 
 type Props = {
+  onAuto: () => void
+  side: 'left' | 'right'
+  setSide: (value: 'left' | 'right') => void
   running: boolean
   awaitingIntro: boolean
   onIntroEnd: (completed: boolean) => void
@@ -32,20 +37,23 @@ const tools: Record<Action, string> = {
   plus: '지도 확대', minus: '지도 축소', rotate: '지도 45도 회전', tilt: '입체와 평면 전환', home: '처음 위치로',
 }
 
-export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs, data, view, lighting, onSeek }: Props) {
+export function District({ onAuto, side, setSide, running, awaitingIntro, onIntroEnd, onPause, frameMs, data, view, lighting, onSeek }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const homeView = useRef<ReturnType<typeof framing> | null>(null)
   const mapRef = useRef<Map | null>(null)
+  const pendingZoom = useRef<{ zoom: number; center?: [number, number] } | null>(null)
   const pins = useRef<Partial<Record<SiteId, HTMLButtonElement>>>({})
+  const mixPanel = useDisclosure('전력 흐름')
   const [selected, select] = useState<SiteId | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'static'>('loading')
   const gridOn = view.gridOn
   const clock = mapClock(view.elapsed, lighting)
   const { theme, skin, daylight } = clock
-  const [side, setSide] = useState<'left' | 'right'>('right')
   const run = view[side]
   const power = powerFlow(run.flow)
   const previous = useRef<HTMLCanvasElement>(null)
+  const { setup, solar } = useOperation()
+  const season = solar.season === 'winter' ? 'winter' : 'summer'
   const [flat, setFlat] = useState(false)
   const [overview, setOverview] = useState(false)
   const overviewRef = useRef(false)
@@ -146,7 +154,7 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
         })
       })
       instance.on('click', event => {
-        if (!mapRef.current || overviewRef.current) return
+        if (!mapRef.current || overviewRef.current || element.closest('[data-folded=true]')) return
         // 지붕이 다른 부지 위에 투영돼도 먼저 보이는 건물을 우선 선택한다.
         const feature = instance.queryRenderedFeatures(event.point, { layers: ['buildings', 'sites'] })
           .find(f => isSite(f.properties.site))
@@ -168,15 +176,40 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
         homePitch: Math.abs(instance.getPitch() - last.pitch) < .01,
       })
       let saved: ReturnType<typeof snapshot> | undefined
+      // 패널 숨기기는 전경 카메라와 별개다. 화면 크기가 달라져도 원래의 시점으로 돌아온다.
+      let hiddenView: ReturnType<typeof snapshot> | undefined
+      let folded = Boolean(element.closest('[data-folded=true]'))
+      element.dataset.moving = 'false'
+      instance.on('movestart', event => {
+        element.dataset.moving = 'true'
+        if (folded && event.originalEvent) hiddenView = undefined
+      })
+      instance.on('moveend', () => {
+        element.dataset.moving = 'false'
+        pendingZoom.current = null
+      })
+      // 첫 부족이나 결과 표시로 패널 높이만 다를 때 카메라를 재배치하지 않는다.
+      let layout = ''
       observer = new ResizeObserver(() => {
         if (disposed || !map) return
+        const hidden = Boolean(element.closest('[data-folded=true]'))
+        const size = [element.clientWidth, element.clientHeight, panel.offsetLeft, panel.offsetWidth, overviewRef.current, hidden].join('/')
+        if (layout === size) return
+        layout = size
         const next = camera(element, panel)
         const entering = overviewRef.current && !saved
         const returning = !overviewRef.current && saved
-        const view = returning || snapshot()
+        fitting = true
+        // 느린 프레임에서 확대 버튼 직후 접어도 중간 배율을 저장하지 않는다.
+        // 직접 드래그한 경우에는 버튼의 목표가 아닌 현재 화면을 보존한다.
+        if (hidden && !folded && pendingZoom.current) instance.jumpTo(pendingZoom.current)
+        const restoring = folded && !hidden && hiddenView
+        const view = returning || restoring || snapshot()
+        if (hidden && !folded) hiddenView = view
+        if (!hidden) hiddenView = undefined
+        folded = hidden
         if (entering) saved = view
         if (returning) saved = undefined
-        fitting = true
         bounds = navigation(element.clientWidth, element.clientHeight, next)
         instance.resize()
         const target = entering ? next : {
@@ -192,6 +225,7 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
         last = next
         homeView.current = next
         fitting = false
+        element.dataset.layoutFolded = String(hidden)
       })
       observer.observe(element)
       observer.observe(panel)
@@ -214,7 +248,11 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
 
   // 한 모의 시간의 길이만큼 이전 지도를 겹쳐 새벽·노을의 중간 밝기를 이어 준다.
   // 공급 상태가 바뀌는 순간에는 이전 불빛이 남지 않게 즉시 갱신한다.
-  const painted = useRef({ theme, daylight, gridOn, state: power.state })
+  const painted = useRef({ theme, daylight, gridOn, state: power.state, season })
+  // 재생 중에는 현재 조도에서 다음 정시의 조도까지 보간한다. 부하와 전원은 항상 현재 행을 유지한다.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const target = running && !reduced ? mapClock(view.elapsed + 1, lighting) : clock
+  const nextTheme = target.theme, nextLight = target.daylight
   useEffect(() => {
     const map = mapRef.current
     if (phase !== 'ready' || !map) return
@@ -222,8 +260,8 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
     const last = painted.current
     const cover = previous.current!
     const apply = () => {
-      painted.current = { theme, daylight, gridOn, state }
-      setPalette(map, theme, state, gridOn, daylight)
+      painted.current = { theme: nextTheme, daylight: nextLight, gridOn, state, season }
+      setPalette(map, nextTheme, state, gridOn, nextLight, season)
     }
     const fade = () => {
       const canvas = map.getCanvas()
@@ -234,12 +272,12 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
       apply()
       cover.animate([{opacity: 1}, {opacity: 0}], {duration: frameMs, easing: 'linear'})
     }
-    if (last.theme === theme && last.daylight === daylight && last.gridOn === gridOn && last.state === state) return
+    if (last.season === season && last.theme === nextTheme && last.daylight === nextLight && last.gridOn === gridOn && last.state === state) return
     cover.getAnimations().forEach(a => a.cancel())
-    if (last.state !== state || last.gridOn !== gridOn || matchMedia('(prefers-reduced-motion: reduce)').matches || map.isMoving()) apply()
+    if (last.state !== state || last.gridOn !== gridOn || reduced || map.isMoving()) apply()
     else { map.once('render', fade); map.triggerRepaint() }
     return () => { map.off('render', fade) }
-  }, [daylight, frameMs, phase, theme, power.state, gridOn])
+  }, [nextLight, frameMs, phase, nextTheme, power.state, gridOn, season, reduced])
   useEffect(() => {
     if (phase === 'ready' && mapRef.current) outline(mapRef.current, selected)
   }, [phase, selected])
@@ -274,16 +312,19 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
       home: homeView.current,
     }
     map.easeTo({ ...changes[action], duration: 360 })
+    // easeTo가 이전 이동을 끝내며 moveend를 보낼 수 있어 새 목표는 호출 후 기록한다.
+    if ((action === 'plus' || action === 'minus') && map.isMoving()) pendingZoom.current = changes[action]
   }
 
+  useEffect(() => { if (!setup) select(null) }, [setup])
   const loads = view.demand.facilities_kw
   return (
     <>
-      <section className={'district ' + phase} data-overview={overview} data-lighting={theme} data-daylight={daylight.toFixed(2)} data-skin={skin}
+      <section className={'district ' + phase} data-season={season} data-overview={overview} data-lighting={theme} data-daylight={daylight.toFixed(2)} data-skin={skin}
         data-supply={power.state} data-source={power.primary} data-mode={run.mode} data-grid={view.gridOn ? 'on' : 'off'} aria-label="가상 구역의 시설별 필수 수요">
         <div className="map-viewport" ref={host} />
         <canvas className="map-fade" ref={previous} aria-hidden="true" />
-        {phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current}
+        {!setup && phase === 'ready' && mapRef.current && <ImpactIntro running={running} map={mapRef.current}
           awaitingIntro={awaitingIntro} onIntroEnd={onIntroEnd} overview={overview} onOverview={toggleOverview} onReplay={()=>{
           // 도입부를 다시 보는 동안에도 연료·시각과 진행 막대의 소수 위치를 보존한다.
           onPause()
@@ -316,8 +357,8 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
             </button>
           ))}
         </div>}
-        {!selected && phase !== 'loading' && <EnergyMix run={run} power={power} open={() => select('energy')} />}
-        <MapControls view={view} power={power} clock={clock} side={side} chooseSide={setSide} />
+        {!selected && phase !== 'loading' && <EnergyMix panel={mixPanel} chargingPair={view.left.mode === 'B1'} run={run} power={power} open={() => select('energy')} />}
+        <MapControls auto={lighting === 'auto'} onAuto={onAuto} view={view} power={power} clock={clock} side={side} chooseSide={setSide} />
         {phase !== 'ready' && <span className="map-notice">{phase === 'loading' ? '지도 준비 중' : '정적 지도'}</span>}
       </section>
       {selected && <SiteDetail onSeek={onSeek} data={data} view={view} id={selected} close={close} />}
@@ -328,6 +369,10 @@ export function District({ running, awaitingIntro, onIntroEnd, onPause, frameMs,
 function camera(element: HTMLElement, panel: HTMLElement) {
   const covered = panel.offsetLeft > 0 ? panel.offsetLeft + panel.offsetWidth : 0
   const base = framing(element.clientWidth, element.clientHeight, covered)
+  if (element.closest('[data-folded=true]')) {
+    base.padding = {left:0,right:0,top:0,bottom:0}
+    return base
+  }
   if(element.parentElement?.dataset.overview==='true') {
     // 3D 전경에서는 중앙 네 부지와 강 건너·전면의 피해 구역이 함께 보이도록 시야를 넓힌다.
     base.padding={left:0,right:0,top:10,bottom:element.clientWidth>850 ? Math.round(element.clientHeight*.16) : 0}

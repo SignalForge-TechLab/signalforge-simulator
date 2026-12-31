@@ -55,7 +55,7 @@ export function powerFlow(flow: Flow) {
   }
 }
 const lightRgb: Record<PowerSource, number[]> = {
-  grid: [65, 144, 255], generator: [174, 192, 211], solar: [255, 187, 17], ess: [10, 228, 171],
+  grid: [65, 144, 255], generator: [159, 104, 252], solar: [255, 187, 17], ess: [10, 228, 171],
 }
 
 function blendLight(loads: Record<PowerSource, number>, active: PowerSource[]) {
