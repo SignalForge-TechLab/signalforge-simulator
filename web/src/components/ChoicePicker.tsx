@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useTransitionLimit } from './useTransitionLimit'
 import { Icon } from './Icon'
 
 type Choice<Key extends string> = {
@@ -29,9 +30,9 @@ type Props<Key extends string> = {
 export function ChoicePicker<K extends string>({kind, title, hint, value, items, onSelect, disabledReason, readOnly, valueLabel, note, children}: Props<K>) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
   const id = useId()
   const active = open && !disabledReason
+  const list = useTransitionLimit<HTMLDivElement>(active, 300)
   const selected = items.find(item => item.key === value)!
   const below = kind === 'scenario' || kind === 'charge' || kind === 'season'
 

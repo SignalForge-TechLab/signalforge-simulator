@@ -62,7 +62,7 @@ try {
       await page.waitForFunction(()=>{
         const el=document.querySelector('.season-list[data-open=true]')
         return el && getComputedStyle(el).opacity==='1' && !el.getAnimations().length
-      })
+      },null,{timeout:1500,polling:50})
       assert.equal(await menu.evaluate(el=>getComputedStyle(el).transitionDuration.split(',')[0]),width===320?'0s':'0.26s')
       const box=await menu.boundingBox()
       assert(box && box.x>=0 && box.x+box.width<=width,'season popup in viewport')
